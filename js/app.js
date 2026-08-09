@@ -353,19 +353,6 @@ function saveExamDate(){localStorage.setItem('tabula_examdate_v1',JSON.stringify
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
   state.planData=loadPlanForWeek(0);
   state.chipDone=loadChipDone();
-  // One-time migration: copy any CS1B mastery stored under old bare IDs to cs1b-* IDs
-  const cs1bOldToNew={
-    'data-aims':'cs1b-data-aims','data-explore':'cs1b-data-explore','data-corr':'cs1b-data-corr','data-pca':'cs1b-data-pca',
-    'rv-dist':'cs1b-rv-dist','rv-joint':'cs1b-rv-joint','rv-condexp':'cs1b-rv-condexp','rv-gf':'cs1b-rv-gf','rv-clt':'cs1b-rv-clt','rv-sampling':'cs1b-rv-sampling',
-    'inf-est':'cs1b-inf-est','inf-ci':'cs1b-inf-ci','inf-test':'cs1b-inf-test',
-    'reg-lm':'cs1b-reg-lm','reg-diag':'cs1b-reg-diag','reg-glm':'cs1b-reg-glm','reg-glmfit':'cs1b-cs1b-reg-glmfit',
-    'bayes-conj':'cs1b-bayes-conj','bayes-ci':'cs1b-bayes-ci','bayes-cred':'cs1b-bayes-cred',
-  };
-  let migrated=false;
-  Object.entries(cs1bOldToNew).forEach(([oldId,newId])=>{
-    if(mastery[oldId]&&!mastery[newId]){mastery[newId]={...mastery[oldId]};delete mastery[oldId];migrated=true;}
-  });
-  if(migrated)saveMastery();
 })();
 
 // Signed days from today (local midnight) to the exam — negative once it's past.
@@ -835,7 +822,7 @@ function renderHome(){
       </div>
       <div style="display:flex;align-items:center;gap:6px;margin-top:12px">
         <div class="text-xs text-secondary">Daily goal:</div>
-        <div style="flex:1;height:5px;background:#F0F2F6;border-radius:3px;overflow:hidden"><div style="height:100%;width:${state.dailyGoal>0?Math.min(100,Math.round(studyStats.todayCards/state.dailyGoal*100)):0}%;background:#3D6FD1;border-radius:3px"></div></div>
+        <div style="flex:1;height:5px;background:var(--s2);border-radius:3px;overflow:hidden"><div style="height:100%;width:${state.dailyGoal>0?Math.min(100,Math.round(studyStats.todayCards/state.dailyGoal*100)):0}%;background:#3D6FD1;border-radius:3px"></div></div>
         <div class="text-xs text-secondary">${studyStats.todayCards} / ${state.dailyGoal} cards</div>
       </div>
     </div>
@@ -889,7 +876,7 @@ function renderHome(){
         <div style="font-size:20px;font-weight:700;color:#E2922E">🔥 ${studyStats.streak}</div>
       </div>
       <div class="streak-dots mb-12">
-        ${Array.from({length:Math.max(studyStats.streak,7)},(_,i)=>`<div class="streak-dot" style="background:${i<studyStats.streak?'#E2922E':'#E8EBF0'}"></div>`).join('')}
+        ${Array.from({length:Math.max(studyStats.streak,7)},(_,i)=>`<div class="streak-dot" style="background:${i<studyStats.streak?'#E2922E':'var(--border)'}"></div>`).join('')}
       </div>
       <div class="text-xs text-secondary">${studyStats.streak} day${studyStats.streak!==1?'s':''} in a row</div>
       <div style="margin-top:20px">
@@ -968,7 +955,7 @@ function renderPlanner(){
         <div>
           <div class="plan-day-head">${day.day}</div>
           <div class="plan-day-date">${day.date}</div>
-          ${day.monthYear?`<div style="font-size:10px;color:#6B7280">${day.monthYear}</div>`:''}
+          ${day.monthYear?`<div style="font-size:10px;color:var(--t3)">${day.monthYear}</div>`:''}
         </div>
         ${day.chips.map((chip,ci)=>{
           const clickable=!state.planEdit&&chip.modId;   // read-only chips jump into that module's flashcards
@@ -1080,7 +1067,7 @@ function renderFlashcards(){
     <div class="text-sm text-secondary">${idx+1} of ${cards.length} cards</div>
     <div class="flex items-center gap-8">
       <svg width="32" height="32" viewBox="0 0 60 60" style="transform:rotate(-90deg)">
-        <circle cx="30" cy="30" r="26" fill="none" stroke="#F0F2F6" stroke-width="4"/>
+        <circle cx="30" cy="30" r="26" fill="none" style="stroke:var(--s2)" stroke-width="4"/>
         <circle cx="30" cy="30" r="26" fill="none" stroke="${state.fcReviewRound?'#C97B30':'#3D6FD1'}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${prog} ${circ-prog}"/>
       </svg>
       ${state.fcUndo?`<button class="btn btn-ghost btn-sm" onclick="undoRating()" title="Undo your last rating">↩ Undo</button>`:''}
@@ -1397,7 +1384,7 @@ function renderProgress(){
                   <div style="font-size:12px;color:var(--t2);font-weight:600;margin-bottom:1px">${sub.num}</div>
                   <div style="font-size:13px">${sub.name}</div>
                 </div>
-                <span style="font-size:11px;color:${covered?'#2E9C8E':'#6B7280'};flex-shrink:0;font-weight:600">${covered?'✓ covered':'not yet'}</span>
+                <span style="font-size:11px;color:${covered?'#2E9C8E':'var(--t2)'};flex-shrink:0;font-weight:600">${covered?'✓ covered':'not yet'}</span>
               </div>`;
             }).join(''):''}
           </div>`;
