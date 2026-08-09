@@ -22,9 +22,10 @@ let state = {
   view:'home',
   module:'ALL',
   fcIndex:0, fcFlipped:false, fcDeck:[], fcPool:[], fcWeakQueue:[], fcReviewRound:false, fcTotalReviewed:0, fcSessionSize:null, fcUndo:null,
-  fcStarted:false, fcBrowse:false, fcBrowseFilter:'all', fcCounts:{due:0,fresh:0,later:0},
+  fcStarted:false, fcBrowse:false, fcBrowseFilter:'all', fcCounts:{due:0,fresh:0,later:0}, cbOpen:null,
   planEdit:false, planData:null, examDate:'2026-09-22', dailyGoal:45,
   addingTo:null, addMod:'CM1', addType:'Flashcards', chipDone:{},
+  confirmModal:null,
   expandedTopics:{},
   expandedCourses:{CM1:true, CS1:true, CB1:true},
   planWeekOffset:0,
@@ -168,6 +169,30 @@ function loadStudyStats(){
 function saveStudyStats(){localStorage.setItem('tabula_stats_v1',JSON.stringify(studyStats));}
 let studyStats=loadStudyStats();
 
+// The streak / today's-cards / weekly-bar counters only ever rolled over inside
+// recordCardRating, so opening the app after a gap showed stale figures (a
+// three-day-old "19 cards today", a streak that a gap should have broken) until
+// the next rating self-corrected them. Reconcile on load so what you see on
+// launch is already true. We deliberately DON'T touch lastStudyDate / todayDate
+// here — recordCardRating still relies on `todayDate !== today` to fire its own
+// rollover for the first card of a new day.
+function reconcileStudyDay(){
+  if(!studyStats)return;
+  const today=new Date().toDateString();
+  let changed=false;
+  // Streak is broken once the last study day is older than yesterday.
+  if(studyStats.lastStudyDate&&studyStats.lastStudyDate!==today){
+    const yest=new Date();yest.setDate(yest.getDate()-1);
+    if(studyStats.lastStudyDate!==yest.toDateString()&&studyStats.streak!==0){studyStats.streak=0;changed=true;}
+  }
+  // Today's counter belongs to today only.
+  if(studyStats.todayDate!==today&&studyStats.todayCards!==0){studyStats.todayCards=0;changed=true;}
+  // Weekly activity bars belong to the current Mon–Sun week only.
+  const wk=mondayOf().toDateString();
+  if(studyStats.weekStart!==wk&&(studyStats.weekCards||[]).some(n=>n)){studyStats.weekCards=[0,0,0,0,0,0,0];studyStats.weekStart=wk;changed=true;}
+  if(changed)saveStudyStats();
+}
+
 // ============================================================
 // ENHANCEMENTS (all client-side — no backend, single device)
 // ============================================================
@@ -210,18 +235,18 @@ function recordDailySnapshot(){
 
 // --- Milestones / badges ---
 const MILESTONES=[
-  {id:'first-card',name:'First card',icon:'🎯',test:()=>totalCardsSeen()>=1},
-  {id:'cards-50',name:'50 cards',icon:'🃏',test:()=>totalCardsSeen()>=50},
-  {id:'cards-250',name:'250 cards',icon:'📚',test:()=>totalCardsSeen()>=250},
-  {id:'cards-1000',name:'1,000 cards',icon:'🏆',test:()=>totalCardsSeen()>=1000},
-  {id:'streak-3',name:'3-day streak',icon:'🔥',test:()=>studyStats.streak>=3},
-  {id:'streak-7',name:'7-day streak',icon:'⚡',test:()=>studyStats.streak>=7},
-  {id:'streak-30',name:'30-day streak',icon:'🌟',test:()=>studyStats.streak>=30},
-  {id:'cards-500',name:'500 cards',icon:'📖',test:()=>totalCardsSeen()>=500},
-  {id:'goal-hit',name:'Daily goal',icon:'✅',test:()=>state.dailyGoal>0&&(studyStats.todayCards||0)>=state.dailyGoal},
-  {id:'mastery-50',name:'Halfway there',icon:'📈',test:()=>computeOverallMastery()>=50},
-  {id:'mastery-80',name:'Exam ready',icon:'🎓',test:()=>computeOverallMastery()>=80},
-  {id:'module-80',name:'Module master',icon:'💎',test:()=>MODULES.some(m=>moduleCardMastery(m.id)>=80)},
+  {id:'first-card',name:'First card',icon:'🎯',hint:'Review your first flashcard',test:()=>totalCardsSeen()>=1},
+  {id:'cards-50',name:'50 cards',icon:'🃏',hint:'Review 50 cards in total',test:()=>totalCardsSeen()>=50},
+  {id:'cards-250',name:'250 cards',icon:'📚',hint:'Review 250 cards in total',test:()=>totalCardsSeen()>=250},
+  {id:'cards-1000',name:'1,000 cards',icon:'🏆',hint:'Review 1,000 cards in total',test:()=>totalCardsSeen()>=1000},
+  {id:'streak-3',name:'3-day streak',icon:'🔥',hint:'Study 3 days in a row',test:()=>studyStats.streak>=3},
+  {id:'streak-7',name:'7-day streak',icon:'⚡',hint:'Study 7 days in a row',test:()=>studyStats.streak>=7},
+  {id:'streak-30',name:'30-day streak',icon:'🌟',hint:'Study 30 days in a row',test:()=>studyStats.streak>=30},
+  {id:'cards-500',name:'500 cards',icon:'📖',hint:'Review 500 cards in total',test:()=>totalCardsSeen()>=500},
+  {id:'goal-hit',name:'Daily goal',icon:'✅',hint:'Hit your daily card goal',test:()=>state.dailyGoal>0&&(studyStats.todayCards||0)>=state.dailyGoal},
+  {id:'mastery-50',name:'Halfway there',icon:'📈',hint:'Reach 50% overall mastery',test:()=>computeOverallMastery()>=50},
+  {id:'mastery-80',name:'Exam ready',icon:'🎓',hint:'Reach 80% overall mastery',test:()=>computeOverallMastery()>=80},
+  {id:'module-80',name:'Module master',icon:'💎',hint:'Reach 80% mastery in any one exam',test:()=>MODULES.some(m=>moduleCardMastery(m.id)>=80)},
 ];
 function loadBadges(){try{const s=localStorage.getItem('tabula_badges_v1');if(s)return JSON.parse(s);}catch(e){}return {};}
 let badges=loadBadges();
@@ -268,7 +293,11 @@ function daysSinceBackup(){const t=loadLastBackup();return t?Math.floor((Date.no
 function icsEsc(s){return String(s).replace(/([\\,;])/g,'\\$1').replace(/\n/g,'\\n');}
 window.addStudyReminder=function(){
   // Confirm first — clicking otherwise triggers an unexpected file download.
-  if(!confirm('Download a calendar file (.ics) with a daily 6 pm study reminder'+(state.examDate?' and your exam date':'')+'?\n\nOpen the downloaded file to add these reminders to your calendar app.')) return;
+  showConfirm('This downloads a calendar file (.ics) with a daily 6 pm study reminder'+(state.examDate?' and your exam date':'')+'. Open the downloaded file to add these to your calendar app.',
+    downloadStudyReminder,
+    {title:'Add study reminder?', okLabel:'Download'});
+};
+function downloadStudyReminder(){
   const pad=n=>String(n).padStart(2,'0');
   const now=new Date();
   const dtstamp=now.getUTCFullYear()+pad(now.getUTCMonth()+1)+pad(now.getUTCDate())+'T'+pad(now.getUTCHours())+pad(now.getUTCMinutes())+pad(now.getUTCSeconds())+'Z';
@@ -353,6 +382,7 @@ function saveExamDate(){localStorage.setItem('tabula_examdate_v1',JSON.stringify
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
   state.planData=loadPlanForWeek(0);
   state.chipDone=loadChipDone();
+  reconcileStudyDay();
 })();
 
 // Signed days from today (local midnight) to the exam — negative once it's past.
@@ -509,6 +539,7 @@ function render(){
     </div>
     ${renderMobileNav()}
     ${state.addingTo!==null?renderAddModal():''}
+    ${state.confirmModal?renderConfirmModal():''}
   `;
   }catch(err){
     // Never white-screen: show a recoverable fallback instead of a blank app
@@ -738,24 +769,40 @@ function renderNudges(){
 function renderTrends(){
   const h=studyHistory.slice(-30);
   if(h.length<2)return `<div class="card mb-16"><div style="font-size:14px;font-weight:600;margin-bottom:6px">Progress over time</div><div class="text-sm text-secondary">Study on more than one day and your mastery trend will chart here.</div></div>`;
-  const W=560,H=120,pad=8;
-  const xs=i=>pad+i*((W-2*pad)/(h.length-1));
-  const ys=v=>H-pad-(v/100)*(H-2*pad);
-  const line=key=>h.map((s,i)=>`${i?'L':'M'}${xs(i).toFixed(1)},${ys(s[key]||0).toFixed(1)}`).join(' ');
-  const delta=(h[h.length-1].mastery||0)-(h[0].mastery||0);
+  const W=560,H=120,padX=8,padY=10;
+  const xs=i=>padX+i*((W-2*padX)/(h.length-1));
+  const ys=v=>padY+(1-(v||0)/100)*(H-2*padY);
+  const line=key=>h.map((s,i)=>`${i?'L':'M'}${xs(i).toFixed(1)},${ys(s[key]).toFixed(1)}`).join(' ');
+  const last=h[h.length-1], first=h[0];
+  const delta=(last.mastery||0)-(first.mastery||0);
+  const fmtD=d=>{const x=new Date(d+'T00:00:00');return isNaN(x)?'':x.toLocaleDateString('en-GB',{day:'numeric',month:'short'});};
+  // Horizontal gridlines at 0/50/100% — SVG needs style="stroke:var(...)"; the
+  // stroke="" presentation attribute doesn't accept CSS variables.
+  const grid=[0,50,100].map(v=>`<line x1="${padX}" y1="${ys(v).toFixed(1)}" x2="${W-padX}" y2="${ys(v).toFixed(1)}" style="stroke:var(--border)" stroke-width="1"${v===50?' stroke-dasharray="4 4"':''}/>`).join('');
   return `
   <div class="card mb-16">
     <div class="flex items-center justify-between mb-12">
       <div style="font-size:14px;font-weight:600">Progress over time</div>
       <div class="text-xs" style="color:${delta>=0?'#2E9C8E':'#C94040'};font-weight:600">${delta>=0?'▲':'▼'} ${Math.abs(delta)}% mastery · ${h.length} days</div>
     </div>
-    <svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" style="display:block;height:120px">
-      <path d="${line('readiness')}" fill="none" style="stroke:#C97B30" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
-      <path d="${line('mastery')}" fill="none" style="stroke:#3D6FD1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
-    <div style="display:flex;gap:16px;margin-top:8px;font-size:11.5px;color:var(--t2)">
-      <span><span style="display:inline-block;width:12px;height:3px;background:#3D6FD1;vertical-align:middle;border-radius:2px"></span> Mastery</span>
-      <span><span style="display:inline-block;width:12px;height:3px;background:#C97B30;vertical-align:middle;border-radius:2px"></span> Readiness</span>
+    <div style="display:flex;gap:8px">
+      <div style="display:flex;flex-direction:column;justify-content:space-between;height:120px;font-size:10px;color:var(--t3);text-align:right;flex-shrink:0;padding:7px 0">
+        <span>100%</span><span>50%</span><span>0%</span>
+      </div>
+      <div style="flex:1;min-width:0">
+        <svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" style="display:block;height:120px">
+          ${grid}
+          <path d="${line('readiness')}" fill="none" style="stroke:#C97B30" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+          <path d="${line('mastery')}" fill="none" style="stroke:#3D6FD1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--t3);margin-top:3px">
+          <span>${fmtD(first.date)}</span>${h.length>3?`<span>${fmtD(h[Math.floor((h.length-1)/2)].date)}</span>`:''}<span>${fmtD(last.date)}</span>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;gap:16px;margin-top:10px;font-size:11.5px;color:var(--t2);flex-wrap:wrap">
+      <span><span style="display:inline-block;width:12px;height:3px;background:#3D6FD1;vertical-align:middle;border-radius:2px"></span> Mastery <b style="color:var(--t1)">${last.mastery||0}%</b></span>
+      <span><span style="display:inline-block;width:12px;height:3px;background:#C97B30;vertical-align:middle;border-radius:2px"></span> Readiness <b style="color:var(--t1)">${last.readiness||0}%</b></span>
     </div>
   </div>`;
 }
@@ -770,10 +817,11 @@ function renderMilestones(){
       <div class="text-xs text-secondary">${earned} / ${MILESTONES.length} unlocked</div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px">
-      ${MILESTONES.map(m=>{const got=!!badges[m.id];return `
-        <div style="text-align:center;padding:10px 6px;border:1px solid var(--border);border-radius:10px;opacity:${got?1:0.45};background:${got?'var(--tint-teal)':'transparent'}">
+      ${MILESTONES.map(m=>{const got=!!badges[m.id];const tip=got?'Unlocked · '+m.hint:'Locked · '+m.hint;return `
+        <div title="${escHtml(tip)}" aria-label="${escHtml(m.name+(got?', unlocked':', locked — '+m.hint))}" style="text-align:center;padding:10px 6px;border:1px solid var(--border);border-radius:10px;opacity:${got?1:0.45};background:${got?'var(--tint-teal)':'transparent'};cursor:help">
           <div style="font-size:22px;filter:${got?'none':'grayscale(1)'}">${m.icon}</div>
           <div style="font-size:11px;font-weight:600;margin-top:3px;color:var(--t1)">${m.name}</div>
+          <div style="font-size:9.5px;color:var(--t2);margin-top:2px;line-height:1.3">${escHtml(m.hint)}</div>
         </div>`;}).join('')}
     </div>
   </div>`;
@@ -915,6 +963,12 @@ function renderPlanner(){
   const monday = mondayOf(offset);
   const sunday = new Date(monday); sunday.setDate(monday.getDate()+6);
   const weekLabel = monday.toLocaleDateString('en-GB',{day:'numeric',month:'short'}) + ' – ' + sunday.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  // Which day of the shown week (if any) is exam day, so we can flag it.
+  const examD = state.examDate ? new Date(state.examDate+'T00:00:00') : null;
+  let examDi = -1;
+  if (examD && !isNaN(examD)) {
+    for (let i=0;i<7;i++){ const d=new Date(monday); d.setDate(monday.getDate()+i); if (d.toDateString()===examD.toDateString()){ examDi=i; break; } }
+  }
 
   return `
   <div class="flex items-center justify-between mb-16" style="flex-wrap:wrap;gap:12px">
@@ -951,12 +1005,13 @@ function renderPlanner(){
 
   <div class="planner-grid">
     ${plan.map((day,di)=>`
-      <div class="plan-day${(di===todayIdx&&isCurrentWeek)?' today':''}">
+      <div class="plan-day${(di===todayIdx&&isCurrentWeek)?' today':''}${di===examDi?' exam-day':''}">
         <div>
           <div class="plan-day-head">${day.day}</div>
           <div class="plan-day-date">${day.date}</div>
           ${day.monthYear?`<div style="font-size:10px;color:var(--t3)">${day.monthYear}</div>`:''}
         </div>
+        ${di===examDi?`<div class="plan-exam-badge" title="${formatExamDate(state.examDate)}">🎓 Exam day</div>`:''}
         ${day.chips.map((chip,ci)=>{
           const clickable=!state.planEdit&&chip.modId;   // read-only chips jump into that module's flashcards
           return `
@@ -968,7 +1023,9 @@ function renderPlanner(){
         ${isCurrentWeek&&!state.planEdit&&di===todayIdx?`
           <div style="margin-top:4px;font-size:11px;color:#2E9C8E;font-weight:600">← today</div>
         `:''}
-        ${state.planEdit?`<button class="plan-add-btn" onclick="openAddModal(${di})">+ Add</button>`:''}
+        ${state.planEdit
+          ? `<button class="plan-add-btn" onclick="openAddModal(${di})">+ Add</button>`
+          : (day.chips.length===0?`<button class="plan-add-btn" onclick="openAddModal(${di})" title="Add a study task to ${day.day}">+ Add task</button>`:'')}
       </div>
     `).join('')}
   </div>`;
@@ -1004,6 +1061,27 @@ function renderAddModal(){
     </div>
   </div>`;
 }
+
+// A themed, non-blocking replacement for window.confirm(). The native dialog
+// halts the whole page (and can't be dismissed by automated tooling), which is
+// what made "Clear all" appear to freeze — the work behind it is only a few ms.
+function renderConfirmModal(){
+  const c=state.confirmModal;
+  return `<div class="modal-overlay" onclick="closeConfirm()">
+    <div class="modal-box" onclick="event.stopPropagation()" role="alertdialog" aria-modal="true" aria-label="${escHtml(c.title||'Confirm')}">
+      <div class="modal-title">${escHtml(c.title||'Are you sure?')}</div>
+      <div style="font-size:13.5px;color:var(--t2);line-height:1.6;margin-bottom:20px">${escHtml(c.msg||'')}</div>
+      <div class="flex gap-8">
+        <button class="btn btn-ghost" style="flex:1" onclick="closeConfirm()">${escHtml(c.cancelLabel||'Cancel')}</button>
+        <button class="btn ${c.danger?'btn-danger':'btn-primary'}" style="flex:1" onclick="confirmOk()">${escHtml(c.okLabel||'Confirm')}</button>
+      </div>
+    </div>
+  </div>`;
+}
+// showConfirm(msg, onOk, opts?) — opts: {title, okLabel, cancelLabel, danger}
+window.showConfirm=function(msg,onOk,opts){ state.confirmModal={msg,onOk,...(opts||{})}; render(); const b=document.querySelector('.modal-box button.btn-primary,.modal-box button.btn-danger'); if(b)b.focus(); };
+window.closeConfirm=function(){ state.confirmModal=null; render(); };
+window.confirmOk=function(){ const cb=state.confirmModal&&state.confirmModal.onOk; state.confirmModal=null; render(); if(typeof cb==='function')cb(); };
 
 // ========================
 // FLASHCARDS
@@ -1058,7 +1136,7 @@ function renderFlashcards(){
     ${state.module!=='ALL'?`<span style="color:#D0D5DE">·</span><span style="font-size:11px;opacity:.8">${state.module} only</span>`:''}
     <span style="margin-left:auto;display:flex;align-items:center;gap:6px" title="Cards per session before the review round — changing keeps your place">
       <span style="font-size:11px;opacity:.85">Session</span>
-      <button class="btn btn-ghost btn-sm" style="padding:2px 8px" onclick="adjustSessionSize(-5)" aria-label="Fewer cards per session"${fcSessionCap()<=5?' disabled title="Minimum 5 cards per session"':''}>−</button>
+      <button class="btn btn-ghost btn-sm" style="padding:2px 8px" onclick="adjustSessionSize(-5)" aria-label="Fewer cards per session"${fcSessionCap()<=1?' disabled title="Minimum 1 card per session"':''}>−</button>
       <strong style="min-width:22px;text-align:center;color:var(--t1)" aria-live="polite">${fcSessionCap()}</strong>
       <button class="btn btn-ghost btn-sm" style="padding:2px 8px" onclick="adjustSessionSize(5)" aria-label="More cards per session">+</button>
     </span>
@@ -1133,7 +1211,7 @@ function renderFCComplete(total){
     </div>
     <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:20px" title="Cards per session">
       <span style="font-size:12px;color:var(--t2)">Cards per session</span>
-      <button class="btn btn-ghost btn-sm" style="padding:2px 8px" onclick="adjustSessionSize(-5)" aria-label="Fewer cards per session"${fcSessionCap()<=5?' disabled title="Minimum 5 cards per session"':''}>−</button>
+      <button class="btn btn-ghost btn-sm" style="padding:2px 8px" onclick="adjustSessionSize(-5)" aria-label="Fewer cards per session"${fcSessionCap()<=1?' disabled title="Minimum 1 card per session"':''}>−</button>
       <strong style="min-width:22px;text-align:center" aria-live="polite">${cap}</strong>
       <button class="btn btn-ghost btn-sm" style="padding:2px 8px" onclick="adjustSessionSize(5)" aria-label="More cards per session">+</button>
     </div>
@@ -1200,7 +1278,7 @@ function renderFCStart(){
         </div>
         <div style="display:flex;align-items:center;gap:6px" title="How many cards before the difficult-card review round">
           <span style="font-size:12px;color:var(--t2)">Cards / session</span>
-          <button class="btn btn-ghost btn-sm" style="padding:2px 8px" onclick="adjustSessionSize(-5)" aria-label="Fewer cards"${fcSessionCap()<=5?' disabled':''}>−</button>
+          <button class="btn btn-ghost btn-sm" style="padding:2px 8px" onclick="adjustSessionSize(-5)" aria-label="Fewer cards"${fcSessionCap()<=1?' disabled':''}>−</button>
           <strong style="min-width:22px;text-align:center" aria-live="polite">${fcSessionCap()}</strong>
           <button class="btn btn-ghost btn-sm" style="padding:2px 8px" onclick="adjustSessionSize(5)" aria-label="More cards">+</button>
         </div>
@@ -1262,14 +1340,24 @@ function renderCardBrowser(){
   };
   const rows=list.slice(0,400).map(c=>{
     const sub=SUB_BY_ID[c.sub];
-    return `<div class="cb-row">
+    const key=cardKey(c);
+    const open=state.cbOpen===key;
+    return `<div class="cb-row${open?' cb-row-open':''}" role="button" tabindex="0" aria-expanded="${open}" aria-label="Preview card" onclick="cbToggle('${key}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();cbToggle('${key}')}">
       <span class="cb-dot" style="background:${c.color}"></span>
       <div class="cb-main">
         <div class="cb-q">${escHtml((c.q||'').replace(/\$[^$]*\$/g,'…').slice(0,120))}${(c.q||'').length>120?'…':''}</div>
         <div class="cb-sub">${examOf(c.module)}${sub?' · '+sub.num+' '+escHtml(sub.name):' · '+escHtml(c.topic||'')}</div>
       </div>
       ${statusChip(c)}
-    </div>`;
+      <span class="cb-caret" aria-hidden="true">▶</span>
+    </div>${open?`<div class="cb-preview">
+      <div class="cb-preview-label">Question</div>
+      <div class="cb-preview-q">${renderMd(c.q,!c.ai,'lines')}</div>
+      <div class="cb-preview-divider" style="background:${c.color}55"></div>
+      <div class="cb-preview-label">Answer</div>
+      <div class="fc-a">${renderMd(c.a,!c.ai,'bullets')}</div>
+      <div class="cb-preview-actions"><button class="btn btn-primary btn-sm" onclick="event.stopPropagation();drillSubTopic('${c.sub}')">Study this topic →</button></div>
+    </div>`:''}`;
   }).join('');
   return `
   <div class="flex items-center justify-between mb-16" style="gap:10px;flex-wrap:wrap">
@@ -1429,9 +1517,11 @@ window.exitFC=function(dest){
   render();
 };
 
-window.openCardBrowser=function(){ state.fcBrowse=true; render(); };
-window.closeCardBrowser=function(){ state.fcBrowse=false; render(); };
-window.setBrowseFilter=function(f){ state.fcBrowseFilter=f; render(); };
+window.openCardBrowser=function(){ state.fcBrowse=true; state.cbOpen=null; render(); };
+window.closeCardBrowser=function(){ state.fcBrowse=false; state.cbOpen=null; render(); };
+window.setBrowseFilter=function(f){ state.fcBrowseFilter=f; state.cbOpen=null; render(); };
+// Expand/collapse a card's answer preview inline in the browser (accordion).
+window.cbToggle=function(key){ state.cbOpen=state.cbOpen===key?null:key; renderKeepScroll(); };
 
 window.setModule=function(mod){
   state.module=mod;
@@ -1534,8 +1624,7 @@ window.togglePool=function(id,val){
   renderKeepScroll();
 };
 
-window.poolAll=function(val){
-  if(!val&&!confirm('Clear all subtopics from your study pool?')) return;
+function applyPoolAll(val){
   // Prune stale keys not in current syllabus before writing
   const validIds=new Set();
   SYLLABUS.forEach(c=>c.topics.forEach(t=>t.subs.forEach(s=>validIds.add(s.id))));
@@ -1544,6 +1633,15 @@ window.poolAll=function(val){
   savePool();
   invalidateDecks();
   render();
+}
+window.poolAll=function(val){
+  if(!val){
+    showConfirm('This removes every subtopic from your study pool, so no cards will be scheduled until you tick topics again.',
+      ()=>applyPoolAll(false),
+      {title:'Clear all subtopics?', okLabel:'Clear all', danger:true});
+    return;
+  }
+  applyPoolAll(true);
 };
 
 window.togglePlanEdit=function(){
@@ -1624,7 +1722,11 @@ window.adjustGoalTo=function(n){
 // Cards per flashcard session (before the weak-card review round). Defaults to
 // the daily goal; once the user sets it, it sticks. Minimum 5.
 window.adjustSessionSize=function(delta){
-  state.fcSessionSize=Math.max(5,fcSessionCap()+delta);
+  const cur=fcSessionCap();
+  // Fine 1-card steps at the low end so very short (1–2 card) sessions are possible;
+  // coarse 5-card steps higher up. Floor of 1.
+  const step=((delta<0&&cur<=5)||(delta>0&&cur<5))?1:5;
+  state.fcSessionSize=Math.max(1,cur+Math.sign(delta)*step);
   saveExamDate();
   // Re-slice the active deck to the new cap *in place* so the student keeps their
   // position instead of being bounced back to "card 1 of N". Skipped during the
@@ -1874,10 +1976,10 @@ window.triggerImport = function() {
         if (data.chipDone) { state.chipDone = data.chipDone; saveChipDone(); }
         if (Array.isArray(data.history)) { studyHistory = data.history; saveHistory(); }
         if (data.badges) { badges = data.badges; saveBadges(); }
-        alert('Backup restored successfully.');
         render();
+        showToast('Backup restored successfully');
       } catch(err) {
-        alert('Import failed: invalid backup file.');
+        showToast('Import failed — invalid backup file');
       }
     };
     reader.readAsText(file);
@@ -1962,12 +2064,13 @@ window.autoSuggestPlan = function() {
   const plan = loadPlanForWeek(state.planWeekOffset || 0);
   // Assign flashcard sessions: rotate through weakest 3 modules, skip Sunday
   const priorities = modMastery.slice(0, 3);
-  let qi = 0;
+  let qi = 0, filled = 0;
   plan.forEach((day, i) => {
     if (i === 6) return; // leave Sunday free
     if (day.chips && day.chips.length > 0) return; // don't overwrite existing chips
     const mod = priorities[qi % priorities.length];
     qi++;
+    filled++;
     day.chips = [{
       label: `${mod.modId} · Flashcards`,
       color: mod.color,
@@ -1977,8 +2080,12 @@ window.autoSuggestPlan = function() {
   });
   savePlanForWeek(plan, state.planWeekOffset || 0);
   state.planData = plan;
-  showToast('Plan filled based on your weakest modules');
   render();
+  // Honest feedback: the suggester only fills EMPTY weekdays, so when the week is
+  // already planned nothing changes — say so instead of claiming a fill happened.
+  showToast(filled>0
+    ? `Filled ${filled} empty day${filled!==1?'s':''} with your weakest modules`
+    : 'Every weekday already has a plan — clear a day first to get a suggestion');
 };
 
 function renderOverdueAlerts() {
@@ -2066,6 +2173,16 @@ function savePlanForWeek(plan, offset) {
 // KEYBOARD SHORTCUTS
 // ========================
 document.addEventListener('keydown', function(e) {
+  // Modals first: Escape closes, Enter confirms — so no keyboard trap.
+  if (state.confirmModal) {
+    if (e.key === 'Escape') { e.preventDefault(); closeConfirm(); }
+    else if (e.key === 'Enter') { e.preventDefault(); confirmOk(); }
+    return;
+  }
+  if (state.addingTo !== null) {
+    if (e.key === 'Escape') { e.preventDefault(); closeAddModal(); }
+    return;
+  }
   if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   // QW-4: S to start studying from Dashboard
