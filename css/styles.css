@@ -12,6 +12,10 @@
   --card-paper:#FDFAF2;--card-paper-bd:#EDE6D4;--hl:#FFF1C4;--hl-t:#1B2330;
   color-scheme:light;
 }
+/* Dark palette. NOTE: the same token values are declared twice — once here for
+   the explicit toggle ([data-theme=dark]) and again in the prefers-color-scheme
+   media query below for "auto" mode. CSS can't share one rule across a selector
+   and a media query, so KEEP THESE TWO BLOCKS IN SYNC — edit both together. */
 :root[data-theme=dark]{
   --s0:#0F1319;--s1:#1A1F27;--s2:#232A34;--border:#2C333D;
   --t1:#E7EAF0;--t2:#A2ABB8;--t3:#7A828E;
@@ -19,6 +23,7 @@
   --card-paper:#20252E;--card-paper-bd:#333B47;--hl:#4A3F1E;--hl-t:#F5E6B8;
   color-scheme:dark;
 }
+/* Auto (system) dark — must match :root[data-theme=dark] above. */
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]):not([data-theme=dark]){
   --s0:#0F1319;--s1:#1A1F27;--s2:#232A34;--border:#2C333D;
   --t1:#E7EAF0;--t2:#A2ABB8;--t3:#7A828E;

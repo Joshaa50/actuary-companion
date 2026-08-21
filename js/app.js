@@ -17,6 +17,29 @@ function shuffle(arr){
   return a;
 }
 
+// Brand palette — single source of truth for the colours used in the inline
+// styles throughout the render functions (previously ~70 scattered hex literals).
+// Kept in sync with the module/syllabus colours (modules.js) and the CSS theme
+// tokens (styles.css). Change a brand colour here and it updates everywhere it's
+// referenced as PALETTE.*.
+const PALETTE = {
+  blue:'#3D6FD1',          // primary · CM1 · mastery line
+  teal:'#2E9C8E',          // good · CS1 · positive
+  purple:'#6B5DD3',        // CB1
+  red:'#C94040',           // again · danger · weak areas
+  amber:'#C97B30',         // hard · readiness line · warnings
+  gold:'#E2922E',          // study streak flame
+  slate:'#616B7A',         // neutral · the "All" filter
+  gray:'#7B8595',          // plain "Review" chip
+  mute:'#D0D5DE',          // separators · empty rings
+  ink:'#1B2330',           // always-dark surfaces (toast) — not theme-aware by design
+  redSoft:'#FEE2DC',       // overdue "Review now" button background
+  amberLine:'#F0C080',     // review-round banner border
+  darkStatusBar:'#12161C', // dark-mode browser theme-color
+};
+// Circumference of the progress rings (2·π·r, r=26) — shared by every ring SVG.
+const RING_CIRC=163.4;
+
 // State
 let state = {
   view:'home',
@@ -40,7 +63,7 @@ function applyTheme(t){
   const root=document.documentElement;
   if(t==='auto')root.removeAttribute('data-theme'); else root.setAttribute('data-theme',t);
   const meta=document.querySelector('meta[name=theme-color]');
-  if(meta)meta.setAttribute('content',themeIsDark(t)?'#12161C':'#3D6FD1');
+  if(meta)meta.setAttribute('content',themeIsDark(t)?PALETTE.darkStatusBar:PALETTE.blue);
 }
 window.cycleTheme=function(){
   const order=['auto','light','dark'];
@@ -62,7 +85,7 @@ function loadPool(){
   return {};
 }
 let pool=loadPool();
-function savePool(){localStorage.setItem('tabula_pool_v1',JSON.stringify(pool));}
+function savePool(){try{localStorage.setItem('tabula_pool_v1',JSON.stringify(pool));}catch(e){}}
 
 // Mastery: {subId: {seen:N, good:N}} — updated when flashcards are rated
 function loadMastery(){
@@ -70,7 +93,7 @@ function loadMastery(){
   return {};
 }
 let mastery=loadMastery();
-function saveMastery(){localStorage.setItem('tabula_mastery_v1',JSON.stringify(mastery));}
+function saveMastery(){try{localStorage.setItem('tabula_mastery_v1',JSON.stringify(mastery));}catch(e){}}
 
 // --- Per-card scheduling identity ----------------------------------------
 // Spaced-repetition state (interval/easeFactor/nextReview/seen/good) is keyed
@@ -91,9 +114,10 @@ const SUB_BY_ID=(()=>{
   return m;
 })();
 function cardKey(c){
+  if(c._key)return c._key;                     // memoised — cardKey runs on every card in hot filter/sort paths (buildDecks, browser, counts)
   const s=c.module+'|'+c.sub+'|'+c.q;         // content hash → stable across reordering
   let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;
-  return 'k'+(h>>>0).toString(36);
+  return c._key='k'+(h>>>0).toString(36);
 }
 function subStats(subId){
   let seen=0,good=0,last='';
@@ -166,7 +190,7 @@ function loadStudyStats(){
   try{const s=localStorage.getItem('tabula_stats_v1');if(s){const d=JSON.parse(s);if(!d.weekCards)d.weekCards=[0,0,0,0,0,0,0];if(!d.weekStart)d.weekStart='';if(!d.goalToastDate)d.goalToastDate='';return d;}}catch(e){}
   return {streak:0,lastStudyDate:'',todayCards:0,todayDate:'',writtenAnswered:0,weekCards:[0,0,0,0,0,0,0],weekStart:'',goalToastDate:''};
 }
-function saveStudyStats(){localStorage.setItem('tabula_stats_v1',JSON.stringify(studyStats));}
+function saveStudyStats(){try{localStorage.setItem('tabula_stats_v1',JSON.stringify(studyStats));}catch(e){}}
 let studyStats=loadStudyStats();
 
 // The streak / today's-cards / weekly-bar counters only ever rolled over inside
@@ -319,7 +343,7 @@ function downloadStudyReminder(){
 function showToast(msg){
   const t=document.createElement('div');
   t.textContent=msg;
-  t.style.cssText='position:fixed;bottom:32px;left:50%;transform:translateX(-50%);background:#1B2330;color:#fff;padding:12px 24px;border-radius:10px;font-size:14px;font-weight:600;z-index:9999;box-shadow:0 4px 16px rgba(0,0,0,.25);opacity:1;transition:opacity .4s';
+  t.style.cssText=`position:fixed;bottom:32px;left:50%;transform:translateX(-50%);background:${PALETTE.ink};color:#fff;padding:12px 24px;border-radius:10px;font-size:14px;font-weight:600;z-index:9999;box-shadow:0 4px 16px rgba(0,0,0,.25);opacity:1;transition:opacity .4s`;
   document.body.appendChild(t);
   setTimeout(()=>{t.style.opacity='0';setTimeout(()=>t.remove(),400);},2500);
 }
@@ -351,8 +375,25 @@ function moduleCardsDue(modId){
   return CARDS.filter(c=>examOf(c.module)===modId&&pool[c.sub]).length;
 }
 
-function loadChipDone(){try{const s=localStorage.getItem('tabula_chipdone_v1');if(s)return JSON.parse(s);}catch(e){}return {};}
-function saveChipDone(){localStorage.setItem('tabula_chipdone_v1',JSON.stringify(state.chipDone));}
+function loadChipDone(){
+  try{
+    const s=localStorage.getItem('tabula_chipdone_v1');
+    if(s){
+      const all=JSON.parse(s), wk=weekKey(0), out={};
+      // Chip-done is a "today" concept, so keep only the current week's ticks. This
+      // scopes the checkboxes to the real calendar week and prunes older (and legacy
+      // un-prefixed) keys, so storage can't grow without bound week after week.
+      Object.keys(all).forEach(k=>{if(k.indexOf(wk+'-')===0)out[k]=all[k];});
+      return out;
+    }
+  }catch(e){}
+  return {};
+}
+function saveChipDone(){try{localStorage.setItem('tabula_chipdone_v1',JSON.stringify(state.chipDone));}catch(e){}}
+// Today's-plan checkboxes are scoped to the current calendar week (its Monday
+// date), so a chip ticked this Tuesday doesn't reappear as done on next Tuesday's
+// chip (the old key was weekday-index only, which bled across weeks).
+function chipDoneKey(dayIndex,chipIndex){return weekKey(0)+'-'+dayIndex+'-'+chipIndex;}
 
 function loadExamDate(){
   try{
@@ -367,7 +408,7 @@ function loadExamDate(){
   }catch(e){}
   return {examDate:'2026-09-22',dailyGoal:45,sessionSize:null};
 }
-function saveExamDate(){localStorage.setItem('tabula_examdate_v1',JSON.stringify({examDate:state.examDate,dailyGoal:state.dailyGoal,sessionSize:state.fcSessionSize}));}
+function saveExamDate(){try{localStorage.setItem('tabula_examdate_v1',JSON.stringify({examDate:state.examDate,dailyGoal:state.dailyGoal,sessionSize:state.fcSessionSize}));}catch(e){}}
 
 // Init
 (function init(){
@@ -606,7 +647,7 @@ function renderSidebar(){
     </div>
     <div class="sidebar-section">Study</div>
     ${views.map(v=>`<div class="nav-item${state.view===v.id?' active':''}" role="button" tabindex="0"${state.view===v.id?' aria-current="page"':''} aria-label="${v.label}${v.id==='flashcards'&&_fcDueBadge>0?', '+_fcDueBadge+' due':''}" onclick="go('${v.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();go('${v.id}')}" style="display:flex;align-items:center">
-      <span class="nav-icon" aria-hidden="true">${v.icon}</span>${v.label}${v.id==='flashcards'&&_fcDueBadge>0?`<span aria-hidden="true" style="margin-left:auto;background:#C94040;color:#fff;font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:10px;min-width:18px;text-align:center;line-height:1.5">${_fcDueBadge}</span>`:''}
+      <span class="nav-icon" aria-hidden="true">${v.icon}</span>${v.label}${v.id==='flashcards'&&_fcDueBadge>0?`<span aria-hidden="true" style="margin-left:auto;background:${PALETTE.red};color:#fff;font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:10px;min-width:18px;text-align:center;line-height:1.5">${_fcDueBadge}</span>`:''}
     </div>`).join('')}
     <div class="sidebar-bottom">
       <div class="exam-card mb-12">
@@ -615,10 +656,10 @@ function renderSidebar(){
         <div class="exam-card-sub">${formatExamDate(state.examDate)}</div>
       </div>
       <div style="display:flex;gap:6px">
-        <button onclick="exportData()" style="flex:1;padding:7px 6px;border-radius:8px;border:1px solid var(--border);background:var(--s1);font-size:11.5px;font-weight:600;color:var(--t2);cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:4px;transition:all .15s" onmouseover="this.style.background='var(--s2)';this.style.color='var(--t1)'" onmouseout="this.style.background='var(--s1)';this.style.color='var(--t2)'" title="Download a backup of all your progress">⬇ Backup</button>
-        <button onclick="triggerImport()" style="flex:1;padding:7px 6px;border-radius:8px;border:1px solid var(--border);background:var(--s1);font-size:11.5px;font-weight:600;color:var(--t2);cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:4px;transition:all .15s" onmouseover="this.style.background='var(--s2)';this.style.color='var(--t1)'" onmouseout="this.style.background='var(--s1)';this.style.color='var(--t2)'" title="Restore progress from a backup file">⬆ Restore</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportData()" style="flex:1;padding:7px 6px;font-size:11.5px;gap:4px" title="Download a backup of all your progress">⬇ Backup</button>
+        <button class="btn btn-ghost btn-sm" onclick="triggerImport()" style="flex:1;padding:7px 6px;font-size:11.5px;gap:4px" title="Restore progress from a backup file">⬆ Restore</button>
       </div>
-      <button onclick="addStudyReminder()" style="width:100%;margin-top:6px;padding:7px 6px;border-radius:8px;border:1px solid var(--border);background:var(--s1);font-size:11.5px;font-weight:600;color:var(--t2);cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:4px" title="Download a calendar file with a daily study reminder + your exam date">🔔 Add study reminder</button>
+      <button class="btn btn-ghost btn-sm" onclick="addStudyReminder()" style="width:100%;margin-top:6px;padding:7px 6px;font-size:11.5px;gap:4px" title="Download a calendar file with a daily study reminder + your exam date">🔔 Add study reminder</button>
     </div>
   </div>`;
 }
@@ -650,7 +691,7 @@ function renderModulePills(){
   return `<div role="group" aria-label="Filter flashcards by module" style="display:flex;gap:6px;flex-wrap:wrap">
     ${pills.map(p=>{
       const mod=MODULES.find(m=>m.id===p);
-      const color=mod?mod.color:'#616B7A';
+      const color=mod?mod.color:PALETTE.slate;
       const label=p==='ALL'?'All':p;
       const active=state.module===p;
       return `<div class="pill${active?' pill-active':''}" role="button" tabindex="0" aria-pressed="${active}" aria-label="${p==='ALL'?'Show all modules':'Filter by '+p}" style="color:${color};background:${active?color+'18':'transparent'}" onclick="setModule('${p}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setModule('${p}')}">${label}</div>`;
@@ -700,8 +741,8 @@ function renderReadiness(){
   const goal=state.dailyGoal||0;
   const daysLeft=daysToExamSigned();
   const lapsed=daysLeft<0;
-  const col=r>=70?'#2E9C8E':r>=40?'#C97B30':'#C94040';
-  const circ=163.4;const fill=Math.round(r/100*circ*10)/10;
+  const col=r>=70?PALETTE.teal:r>=40?PALETTE.amber:PALETTE.red;
+  const circ=RING_CIRC;const fill=Math.round(r/100*circ*10)/10;
   return `
   <div class="card mb-16">
     <div class="flex items-center justify-between mb-12">
@@ -728,14 +769,14 @@ function renderReadiness(){
         </div>
         <div class="readiness-gap">You've <b>seen ${cov}%</b> of your cards and <b>recalled ${mast}%</b> of those — readiness blends the two, so it isn't the share of the syllabus you already know.</div>
         ${lapsed
-          ?`<div style="font-size:12.5px;color:#C94040;font-weight:600">⚠ Your exam date has passed — update it so your pacing makes sense again.</div>
+          ?`<div style="font-size:12.5px;color:${PALETTE.red};font-weight:600">⚠ Your exam date has passed — update it so your pacing makes sense again.</div>
             <button class="btn btn-primary btn-sm" style="margin-top:8px" onclick="go('planner')">Update exam date</button>`
           :daysLeft===0
           ?`<div style="font-size:12.5px;color:var(--t2)">Exam day — good luck! 🍀</div>`
           :`<div style="font-size:12.5px;color:var(--t2)">
               ${need>0?`~<strong style="color:var(--t1)">${need}</strong> new cards/day to see every topic before your exam.`:`You've seen every topic in your pool 🎉`}
             </div>
-            ${need>goal&&need>0?`<button class="btn btn-primary btn-sm" style="margin-top:8px" onclick="adjustGoalTo(${need})">Set daily goal to ${need}</button>`:need>0?`<div style="font-size:11.5px;color:#2E9C8E;font-weight:600;margin-top:6px">✓ Goal of ${goal}/day keeps you on pace</div>`:''}`
+            ${need>goal&&need>0?`<button class="btn btn-primary btn-sm" style="margin-top:8px" onclick="adjustGoalTo(${need})">Set daily goal to ${need}</button>`:need>0?`<div style="font-size:11.5px;color:${PALETTE.teal};font-weight:600;margin-top:6px">✓ Goal of ${goal}/day keeps you on pace</div>`:''}`
         }
       </div>
     </div>
@@ -784,7 +825,7 @@ function renderTrends(){
   <div class="card mb-16">
     <div class="flex items-center justify-between mb-12">
       <div style="font-size:14px;font-weight:600">Progress over time</div>
-      <div class="text-xs" style="color:${delta>=0?'#2E9C8E':'#C94040'};font-weight:600">${delta>=0?'▲':'▼'} ${Math.abs(delta)}% mastery · ${h.length} days</div>
+      <div class="text-xs" style="color:${delta>=0?PALETTE.teal:PALETTE.red};font-weight:600">${delta>=0?'▲':'▼'} ${Math.abs(delta)}% mastery · ${h.length} days</div>
     </div>
     <div style="display:flex;gap:8px">
       <div style="display:flex;flex-direction:column;justify-content:space-between;height:120px;font-size:10px;color:var(--t3);text-align:right;flex-shrink:0;padding:7px 0">
@@ -793,8 +834,8 @@ function renderTrends(){
       <div style="flex:1;min-width:0">
         <svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" style="display:block;height:120px">
           ${grid}
-          <path d="${line('readiness')}" fill="none" style="stroke:#C97B30" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
-          <path d="${line('mastery')}" fill="none" style="stroke:#3D6FD1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="${line('readiness')}" fill="none" style="stroke:${PALETTE.amber}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+          <path d="${line('mastery')}" fill="none" style="stroke:${PALETTE.blue}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
         <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--t3);margin-top:3px">
           <span>${fmtD(first.date)}</span>${h.length>3?`<span>${fmtD(h[Math.floor((h.length-1)/2)].date)}</span>`:''}<span>${fmtD(last.date)}</span>
@@ -802,8 +843,8 @@ function renderTrends(){
       </div>
     </div>
     <div style="display:flex;gap:16px;margin-top:10px;font-size:11.5px;color:var(--t2);flex-wrap:wrap">
-      <span><span style="display:inline-block;width:12px;height:3px;background:#3D6FD1;vertical-align:middle;border-radius:2px"></span> Mastery <b style="color:var(--t1)">${last.mastery||0}%</b></span>
-      <span><span style="display:inline-block;width:12px;height:3px;background:#C97B30;vertical-align:middle;border-radius:2px"></span> Readiness <b style="color:var(--t1)">${last.readiness||0}%</b></span>
+      <span><span style="display:inline-block;width:12px;height:3px;background:${PALETTE.blue};vertical-align:middle;border-radius:2px"></span> Mastery <b style="color:var(--t1)">${last.mastery||0}%</b></span>
+      <span><span style="display:inline-block;width:12px;height:3px;background:${PALETTE.amber};vertical-align:middle;border-radius:2px"></span> Readiness <b style="color:var(--t1)">${last.readiness||0}%</b></span>
     </div>
   </div>`;
 }
@@ -875,7 +916,7 @@ function renderHome(){
       </div>
       <div style="display:flex;align-items:center;gap:6px;margin-top:12px">
         <div class="text-xs text-secondary">Daily goal:</div>
-        <div style="flex:1;height:5px;background:var(--s2);border-radius:3px;overflow:hidden"><div style="height:100%;width:${state.dailyGoal>0?Math.min(100,Math.round(studyStats.todayCards/state.dailyGoal*100)):0}%;background:#3D6FD1;border-radius:3px"></div></div>
+        <div style="flex:1;height:5px;background:var(--s2);border-radius:3px;overflow:hidden"><div style="height:100%;width:${state.dailyGoal>0?Math.min(100,Math.round(studyStats.todayCards/state.dailyGoal*100)):0}%;background:${PALETTE.blue};border-radius:3px"></div></div>
         <div class="text-xs text-secondary">${studyStats.todayCards} / ${state.dailyGoal} cards</div>
       </div>
     </div>
@@ -885,12 +926,12 @@ function renderHome(){
         <div style="font-size:14px;font-weight:600">Module mastery</div>
       </div>
       ${MODULES.map(m=>{
-        const circ=163.4;
+        const circ=RING_CIRC;
         const mast=moduleCardMastery(m.id);
         const due=moduleCardsDue(m.id);
         const fill=due>0?Math.round(mast/100*circ*10)/10:0;
-        const ringColor=due>0?m.color:'#D0D5DE';
-        const nameColor=due>0?'var(--t1)':'var(--t2)';   // theme-aware (was hard-coded #1B2330 → invisible in dark mode)
+        const ringColor=due>0?m.color:PALETTE.mute;
+        const nameColor=due>0?'var(--t1)':'var(--t2)';   // theme-aware (was a hard-coded dark neutral → invisible in dark mode)
         const aria=`${m.name} — ${due>0?mast+'% mastery, '+due+' cards in pool':'not in pool'}`;
         return `<div class="flex items-center gap-12 mb-12" style="cursor:pointer" role="button" tabindex="0" aria-label="${escHtml(aria)}" onclick="go('progress')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();go('progress')}">
           <svg width="46" height="46" viewBox="0 0 60 60" style="flex-shrink:0">
@@ -916,7 +957,7 @@ function renderHome(){
       </div>
       ${(()=>{const ti=todayIndex();const todayChips=loadPlanForWeek(0)[ti].chips||[];return todayChips.map((chip,i)=>`
         <div class="flex items-center gap-10 mb-8">
-          <input type="checkbox" ${state.chipDone[ti+'-'+i]?'checked':''} onchange="toggleChip(${ti},${i},this.checked)">
+          <input type="checkbox" ${state.chipDone[chipDoneKey(ti,i)]?'checked':''} onchange="toggleChip(${ti},${i},this.checked)">
           <div class="plan-chip" style="background:${chip.color};flex:1">
             <span class="plan-chip-label" title="${escHtml(chip.label)}">${chip.label}</span>
           </div>
@@ -928,10 +969,10 @@ function renderHome(){
     <div class="card">
       <div class="flex items-center justify-between mb-16">
         <div style="font-size:14px;font-weight:600">Study streak</div>
-        <div style="font-size:20px;font-weight:700;color:#E2922E">🔥 ${studyStats.streak}</div>
+        <div style="font-size:20px;font-weight:700;color:${PALETTE.gold}">🔥 ${studyStats.streak}</div>
       </div>
       <div class="streak-dots mb-12">
-        ${Array.from({length:Math.max(studyStats.streak,7)},(_,i)=>`<div class="streak-dot" style="background:${i<studyStats.streak?'#E2922E':'var(--border)'}"></div>`).join('')}
+        ${Array.from({length:Math.max(studyStats.streak,7)},(_,i)=>`<div class="streak-dot" style="background:${i<studyStats.streak?PALETTE.gold:'var(--border)'}"></div>`).join('')}
       </div>
       <div class="text-xs text-secondary">${studyStats.streak} day${studyStats.streak!==1?'s':''} in a row</div>
       <div style="margin-top:20px">
@@ -1033,7 +1074,7 @@ function renderPlanner(){
           </div>`;
         }).join('')}
         ${isCurrentWeek&&!state.planEdit&&di===todayIdx?`
-          <div style="margin-top:4px;font-size:11px;color:#2E9C8E;font-weight:600">← today</div>
+          <div style="margin-top:4px;font-size:11px;color:${PALETTE.teal};font-weight:600">← today</div>
         `:''}
         ${state.planEdit
           ? `<button class="plan-add-btn" onclick="openAddModal(${di})">+ Add</button>`
@@ -1127,25 +1168,25 @@ function renderFlashcards(){
 
   const card=cards[idx];
   const sub=SUB_BY_ID[card.sub];
-  const circ=163.4;
+  const circ=RING_CIRC;
   const prog=Math.round((idx/cards.length)*circ*10)/10;
   const _fcLeft=Math.max(0,cards.length-idx); // remaining in this session — ticks every card
   const cts=state.fcCounts||{due:0,fresh:0,later:0};
 
   return `
-  ${state.fcReviewRound?`<div style="background:var(--tint-amber);border:1px solid #F0C080;border-radius:10px;padding:10px 16px;margin-bottom:16px;display:flex;align-items:center;gap:10px">
+  ${state.fcReviewRound?`<div style="background:var(--tint-amber);border:1px solid ${PALETTE.amberLine};border-radius:10px;padding:10px 16px;margin-bottom:16px;display:flex;align-items:center;gap:10px">
     <span style="font-size:16px">🔁</span>
     <div>
-      <div style="font-size:13px;font-weight:600;color:#C97B30">Review round — cards you found difficult</div>
+      <div style="font-size:13px;font-weight:600;color:${PALETTE.amber}">Review round — cards you found difficult</div>
       <div style="font-size:12px;color:var(--t2)">${cards.length} card${cards.length!==1?'s':''} to retry</div>
     </div>
   </div>`:`<div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:8px 14px;background:var(--s2);border-radius:8px;margin-bottom:14px;font-size:12.5px;color:var(--t2)">
-    <span><strong style="color:#3D6FD1">${_fcLeft}</strong> left this session</span>
-    <span style="color:#D0D5DE">·</span>
+    <span><strong style="color:${PALETTE.blue}">${_fcLeft}</strong> left this session</span>
+    <span style="color:${PALETTE.mute}">·</span>
     <span title="Cards you've studied before that are due for review"><strong style="color:var(--t1)">${cts.due}</strong> reviews due</span>
-    <span style="color:#D0D5DE">·</span>
+    <span style="color:${PALETTE.mute}">·</span>
     <span title="Cards you haven't seen yet"><strong style="color:var(--t1)">${cts.fresh}</strong> new</span>
-    ${state.module!=='ALL'?`<span style="color:#D0D5DE">·</span><span style="font-size:11px;opacity:.8">${state.module} only</span>`:''}
+    ${state.module!=='ALL'?`<span style="color:${PALETTE.mute}">·</span><span style="font-size:11px;opacity:.8">${state.module} only</span>`:''}
     <span style="margin-left:auto;display:flex;align-items:center;gap:6px" title="Cards per session before the review round — changing keeps your place">
       <span style="font-size:11px;opacity:.85">Session</span>
       <button class="btn btn-ghost btn-sm" style="padding:2px 8px" onclick="adjustSessionSize(-5)" aria-label="Fewer cards per session"${fcSessionCap()<=1?' disabled title="Minimum 1 card per session"':''}>−</button>
@@ -1158,7 +1199,7 @@ function renderFlashcards(){
     <div class="flex items-center gap-8">
       <svg width="32" height="32" viewBox="0 0 60 60" style="transform:rotate(-90deg)">
         <circle cx="30" cy="30" r="26" fill="none" style="stroke:var(--s2)" stroke-width="4"/>
-        <circle cx="30" cy="30" r="26" fill="none" stroke="${state.fcReviewRound?'#C97B30':'#3D6FD1'}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${prog} ${circ-prog}"/>
+        <circle cx="30" cy="30" r="26" fill="none" stroke="${state.fcReviewRound?PALETTE.amber:PALETTE.blue}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${prog} ${circ-prog}"/>
       </svg>
       ${state.fcUndo?`<button class="btn btn-ghost btn-sm" onclick="undoRating()" title="Undo your last rating">↩ Undo</button>`:''}
       <button class="btn btn-ghost btn-sm" onclick="resetFC()">Restart</button>
@@ -1202,7 +1243,7 @@ function renderCaughtUp(){
     <div style="font-size:40px;margin-bottom:16px">🎯</div>
     <div style="font-size:20px;font-weight:700;margin-bottom:8px">All caught up${state.module!=='ALL'?' in '+state.module:''}</div>
     <div class="text-sm text-secondary mb-8">No cards are due right now and you've seen all the new ones in this selection.</div>
-    ${later>0?`<div class="text-sm mb-24" style="color:#2E9C8E;font-weight:600">${later} card${later!==1?'s':''} scheduled for later — spaced repetition is doing its job.</div>`:'<div class="mb-16"></div>'}
+    ${later>0?`<div class="text-sm mb-24" style="color:${PALETTE.teal};font-weight:600">${later} card${later!==1?'s':''} scheduled for later — spaced repetition is doing its job.</div>`:'<div class="mb-16"></div>'}
     <div class="flex gap-12" style="justify-content:center;flex-wrap:wrap">
       <button class="btn btn-primary" onclick="openCardBrowser()">Browse all cards</button>
       <button class="btn btn-ghost" onclick="exitFC()">Study a different exam</button>
@@ -1223,7 +1264,7 @@ function renderFCComplete(total){
     <div style="font-size:40px;margin-bottom:16px">${dueLeft>0?'✅':'🎉'}</div>
     <div style="font-size:20px;font-weight:700;margin-bottom:8px">Session complete!</div>
     <div class="text-sm text-secondary mb-8">You reviewed <b style="color:var(--t1)">${unique}</b> card${unique!==1?'s':''} this session${retried>0?` — ${reviews} reviews in total, as ${retried} came back for a retry`:''}. Great work!</div>
-    <div class="text-sm mb-24" style="color:${dueLeft>0?'#C97B30':'#2E9C8E'};font-weight:600">
+    <div class="text-sm mb-24" style="color:${dueLeft>0?PALETTE.amber:PALETTE.teal};font-weight:600">
       ${dueLeft>0?`${dueLeft} card${dueLeft!==1?'s':''} still due in your pool`:`You're all caught up for today 🎯`}
     </div>
     <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:20px" title="Cards per session">
@@ -1271,7 +1312,7 @@ function renderFCStart(){
       <div class="fc-exam-grid">
         ${pills.map(p=>{
           const mod=MODULES.find(m=>m.id===p);
-          const color=mod?mod.color:'#616B7A';
+          const color=mod?mod.color:PALETTE.slate;
           const label=p==='ALL'?'All exams':p;
           const st=examCardStats(p);
           const active=state.module===p;
@@ -1300,21 +1341,22 @@ function renderFCStart(){
           <button class="btn btn-ghost btn-sm" style="padding:2px 8px" onclick="adjustSessionSize(5)" aria-label="More cards">+</button>
         </div>
       </div>
+      ${cur.fresh>0?`<div class="text-xs text-secondary" style="margin-top:8px">Sessions lead with your due reviews, then top up with at most <b>${newCardCap()}</b> new card${newCardCap()!==1?'s':''} (~60% of the session size) — so a big backlog of new material can't bury cards you've already started. That's why a session can be shorter than the number above.</div>`:''}
       <div class="flex gap-12" style="margin-top:16px;flex-wrap:wrap">
         <button class="btn btn-primary" style="flex:1;min-width:150px"${startable?'':' disabled title="Nothing due or new — you\'re caught up"'} onclick="startFC()">${startable?'Start session':'All caught up'}</button>
         <button class="btn btn-ghost" onclick="openCardBrowser()">Browse cards →</button>
       </div>
-      ${!startable&&cur.total>0?`<div class="text-sm mb-8" style="color:#2E9C8E;font-weight:600;margin-top:12px;text-align:center">🎯 Nothing due right now — great time to browse or tick new topics.</div>`:''}
-      ${cur.total===0?`<div class="text-sm text-secondary" style="margin-top:12px;text-align:center">No cards in this selection yet — <a href="#" onclick="go('progress');return false" style="color:#3D6FD1;font-weight:600">tick some topics in Progress</a>.</div>`:''}
+      ${!startable&&cur.total>0?`<div class="text-sm mb-8" style="color:${PALETTE.teal};font-weight:600;margin-top:12px;text-align:center">🎯 Nothing due right now — great time to browse or tick new topics.</div>`:''}
+      ${cur.total===0?`<div class="text-sm text-secondary" style="margin-top:12px;text-align:center">No cards in this selection yet — <a href="#" onclick="go('progress');return false" style="color:${PALETTE.blue};font-weight:600">tick some topics in Progress</a>.</div>`:''}
     </div>
 
     <div class="card">
       <div style="font-size:13px;font-weight:600;margin-bottom:10px">How rating works</div>
       <div class="fc-rate-legend">
-        <div><span class="lg-dot" style="background:#C94040"></span><b>Again</b> — forgot it. Resets; comes back tomorrow.</div>
-        <div><span class="lg-dot" style="background:#C97B30"></span><b>Hard</b> — a struggle. Comes back soon.</div>
-        <div><span class="lg-dot" style="background:#2E9C8E"></span><b>Good</b> — recalled it. Normal spacing.</div>
-        <div><span class="lg-dot" style="background:#3D6FD1"></span><b>Easy</b> — effortless. Waits the longest.</div>
+        <div><span class="lg-dot" style="background:${PALETTE.red}"></span><b>Again</b> — forgot it. Resets; comes back tomorrow.</div>
+        <div><span class="lg-dot" style="background:${PALETTE.amber}"></span><b>Hard</b> — a struggle. Comes back soon.</div>
+        <div><span class="lg-dot" style="background:${PALETTE.teal}"></span><b>Good</b> — recalled it. Normal spacing.</div>
+        <div><span class="lg-dot" style="background:${PALETTE.blue}"></span><b>Easy</b> — effortless. Waits the longest.</div>
       </div>
       <div class="text-sm text-secondary" style="margin-top:10px">Each session shows the exact number of days next to every button, so you always know what your choice does.</div>
     </div>
@@ -1332,11 +1374,11 @@ function renderCardBrowser(){
   const buckets={new:[],due:[],learning:[],solid:[]};
   cards.forEach(c=>buckets[cardStatus(c)].push(c));
   const meta={
-    all:{label:'All',color:'#616B7A',n:cards.length},
-    due:{label:'Due now',color:'#C94040',n:buckets.due.length},
-    learning:{label:'Still learning',color:'#C97B30',n:buckets.learning.length},
-    solid:{label:'Solid — waiting',color:'#2E9C8E',n:buckets.solid.length},
-    new:{label:'New',color:'#3D6FD1',n:buckets.new.length},
+    all:{label:'All',color:PALETTE.slate,n:cards.length},
+    due:{label:'Due now',color:PALETTE.red,n:buckets.due.length},
+    learning:{label:'Still learning',color:PALETTE.amber,n:buckets.learning.length},
+    solid:{label:'Solid — waiting',color:PALETTE.teal,n:buckets.solid.length},
+    new:{label:'New',color:PALETTE.blue,n:buckets.new.length},
   };
   const filter=state.fcBrowseFilter||'all';
   let list=filter==='all'?cards:buckets[filter]||[];
@@ -1360,7 +1402,7 @@ function renderCardBrowser(){
   const statusChip=c=>{
     const s=cardStatus(c);
     const m=mastery[cardKey(c)];
-    const col=s==='new'?'#3D6FD1':s==='due'?'#C94040':s==='learning'?'#C97B30':'#2E9C8E';
+    const col=s==='new'?PALETTE.blue:s==='due'?PALETTE.red:s==='learning'?PALETTE.amber:PALETTE.teal;
     const lastTxt=m&&m.lastRating?m.lastRating.charAt(0).toUpperCase()+m.lastRating.slice(1):'';
     const when=nextReviewLabel(c);
     // "Good · due" is technically right (rated Good, but still on a short learning
@@ -1455,7 +1497,7 @@ function renderProgress(){
     <div class="text-sm text-secondary">${checked} / ${allSubs.length} subtopics covered in notes · Flashcards draw only from ticked sections</div>
     <div class="flex gap-8">
       <button class="btn btn-ghost btn-sm" onclick="poolAll(true)">Tick all</button>
-      <button class="btn btn-ghost btn-sm" style="color:#C94040" onclick="poolAll(false)">Clear all</button>
+      <button class="btn btn-ghost btn-sm" style="color:${PALETTE.red}" onclick="poolAll(false)">Clear all</button>
     </div>
   </div>
 
@@ -1491,7 +1533,7 @@ function renderProgress(){
           <div>
             <div class="topic-row${state.expandedTopics[topic.id]?' expanded':''}" onclick="toggleTopic('${topic.id}')">
               <span class="expand-caret" style="color:var(--t2);font-size:12px">▶</span>
-              <input type="checkbox" ${pct===100?'checked':pct>0?'indeterminate-js':''} onclick="event.stopPropagation();toggleTopic_pool('${topic.id}',this.checked)" style="flex-shrink:0;width:16px;height:16px;cursor:pointer" id="tc-${topic.id}">
+              <input type="checkbox" ${pct===100?'checked':''} onclick="event.stopPropagation();toggleTopic_pool('${topic.id}',this.checked)" style="flex-shrink:0;width:16px;height:16px;cursor:pointer" id="tc-${topic.id}">
               <div style="flex:1">
                 <div style="font-size:13.5px;font-weight:600">${topic.name} <span style="color:var(--t2);font-weight:400">[${topic.w}%]</span></div>
                 <div style="font-size:11.5px;color:var(--t2);margin-top:2px">${pooled}/${topic.subs.length} subtopics covered</div>
@@ -1510,7 +1552,7 @@ function renderProgress(){
                   <div style="font-size:12px;color:var(--t2);font-weight:600;margin-bottom:1px">${sub.num}</div>
                   <div style="font-size:13px">${sub.name}</div>
                 </div>
-                <span style="font-size:11px;color:${covered?'#2E9C8E':'var(--t2)'};flex-shrink:0;font-weight:600">${covered?'✓ covered':'not yet'}</span>
+                <span style="font-size:11px;color:${covered?PALETTE.teal:'var(--t2)'};flex-shrink:0;font-weight:600">${covered?'✓ covered':'not yet'}</span>
               </div>`;
             }).join(''):''}
           </div>`;
@@ -1562,12 +1604,23 @@ window.setBrowseFilter=function(f){ state.fcBrowseFilter=f; state.cbOpen=null; r
 window.cbToggle=function(key){ state.cbOpen=state.cbOpen===key?null:key; renderKeepScroll(); };
 // Live card-browser search. render() rebuilds #app, so restore focus + caret to
 // the search box afterwards or typing a second character would lose focus.
+let _cbSearchTimer=null;
 window.setCardSearch=function(v){
   state.fcSearch=v;
   state.cbOpen=null;
-  render();
-  const el=document.getElementById('cb-search');
-  if(el){ el.focus(); try{const n=el.value.length;el.setSelectionRange(n,n);}catch(e){} }
+  // Debounce the full re-render — it filters the whole card set (~1000), rebuilds
+  // up to 400 rows and re-runs MathJax, which is too heavy to do on every
+  // keystroke on mobile. The <input> updates natively meanwhile; we capture the
+  // caret from the live field and restore it after the deferred render.
+  if(_cbSearchTimer)clearTimeout(_cbSearchTimer);
+  _cbSearchTimer=setTimeout(()=>{
+    _cbSearchTimer=null;
+    const live=document.getElementById('cb-search');
+    const caret=live?live.selectionStart:null;
+    render();
+    const el=document.getElementById('cb-search');
+    if(el){ el.focus(); try{const n=(caret==null?el.value.length:caret);el.setSelectionRange(n,n);}catch(e){} }
+  },130);
 };
 
 window.setModule=function(mod){
@@ -1605,6 +1658,11 @@ window.rateCard=function(rating){
       key,
       m:mastery[key]?JSON.stringify(mastery[key]):null,
       stats:JSON.stringify(studyStats),
+      // recordCardRating can also unlock a badge and push a daily-history snapshot,
+      // so snapshot those too or an undo would leave them stuck (badge sticky,
+      // history over-counted).
+      badges:JSON.stringify(badges),
+      history:JSON.stringify(studyHistory),
       deck:state.fcDeck.slice(),weak:state.fcWeakQueue.slice(),pool:(state.fcPool||[]).slice(),
       seen:JSON.stringify(state.fcSeen||{}),
       index:state.fcIndex,review:state.fcReviewRound,total:state.fcTotalReviewed
@@ -1642,6 +1700,8 @@ window.undoRating=function(){
   if(u.m===null)delete mastery[u.key];else mastery[u.key]=JSON.parse(u.m);
   saveMastery();
   studyStats=JSON.parse(u.stats);saveStudyStats();
+  if(u.badges!==undefined){try{badges=JSON.parse(u.badges);saveBadges();}catch(e){}}
+  if(u.history!==undefined){try{studyHistory=JSON.parse(u.history);saveHistory();}catch(e){}}
   state.fcDeck=u.deck;state.fcWeakQueue=u.weak;state.fcPool=u.pool;
   state.fcIndex=u.index;state.fcReviewRound=u.review;state.fcTotalReviewed=u.total;
   if(u.seen!==undefined){try{state.fcSeen=JSON.parse(u.seen);}catch(e){}}
@@ -1716,7 +1776,7 @@ window.confirmAdd=function(dayIndex){
   const plan=state.planData;
   if(!plan||dayIndex===null)return;
   const mod=MODULES.find(m=>m.id===state.addMod);
-  const color=mod?mod.color:'#616B7A';
+  const color=mod?mod.color:PALETTE.slate;
   const typeMap={'Flashcards':'flashcards','Review':null};
   plan[dayIndex].chips.push({
     label:`${state.addMod} · ${state.addType}`,
@@ -1793,7 +1853,7 @@ window.adjustSessionSize=function(delta){
 };
 
 window.toggleChip=function(dayIndex,chipIndex,val){
-  state.chipDone[dayIndex+'-'+chipIndex]=val;
+  state.chipDone[chipDoneKey(dayIndex,chipIndex)]=val;
   saveChipDone();
   render();
 };
@@ -1852,6 +1912,13 @@ function chunkSentences(text,mode){
 // "lm(y ~ x1 * x2)" fail these tests and stay as text.
 const TEX_FUNCS={ln:'\\ln',log:'\\log',exp:'\\exp',max:'\\max',min:'\\min',lim:'\\lim',Var:'\\operatorname{Var}',Cov:'\\operatorname{Cov}',Corr:'\\operatorname{Corr}',SD:'\\operatorname{SD}',MSE:'\\operatorname{MSE}',SE:'\\operatorname{SE}'};
 const TEX_DIFFS=new Set(['dt','dx','ds','dv','dr','dn','du','di']);
+// Common stats abbreviations that are words, not code. Whitelisting them as
+// text-inside-math keeps notation like χ²(α, df) or an mgf/pdf reference as one
+// coherent expression, instead of the tokenizer splitting at "df" and dumping a
+// dangling ")" as literal text. They still only render as math when a real math
+// trigger sits alongside them (see _texValid), so a bare "df" or R code like
+// qt(0.975, df) is left untouched.
+const TEX_WORDS=new Set(['df','pdf','cdf','mgf','iid','se','sd']);
 const TEX_SUPS={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','ⁿ':'n','⁺':'+','⁻':'-','ᵀ':'T','ᵏ':'k'};
 const TEX_SUBS={'₀':'0','₁':'1','₂':'2','₃':'3','₄':'4','₅':'5','₆':'6','₇':'7','₈':'8','₉':'9','ₓ':'x','ₜ':'t','ₙ':'n','₊':'+','₋':'-'};
 const TEX_GREEK={'α':'\\alpha ','β':'\\beta ','γ':'\\gamma ','δ':'\\delta ','ε':'\\varepsilon ','ζ':'\\zeta ','η':'\\eta ','θ':'\\theta ','κ':'\\kappa ','λ':'\\lambda ','μ':'\\mu ','ν':'\\nu ','ξ':'\\xi ','π':'\\pi ','ρ':'\\rho ','σ':'\\sigma ','τ':'\\tau ','υ':'\\upsilon ','φ':'\\phi ','χ':'\\chi ','ψ':'\\psi ','ω':'\\omega ','Γ':'\\Gamma ','Δ':'\\Delta ','Θ':'\\Theta ','Λ':'\\Lambda ','Φ':'\\Phi ','Ψ':'\\Psi ','Ω':'\\Omega ','Σ':'\\sum ','Π':'\\prod '};
@@ -1862,7 +1929,7 @@ function _texToken(tok){
   if(!TEX_CHAR_RE.test(tok))return false;
   if(/^[(\[]?(e\.g\.?|i\.e\.?|etc\.?|vs\.?|cf\.?)[,;:.)\]]*$/i.test(tok))return false;
   const runs=tok.match(/[A-Za-z]{2,}/g)||[];
-  return runs.every(w=>TEX_FUNCS[w]!==undefined||TEX_DIFFS.has(w)||/^[A-Z]{2,4}$/.test(w));
+  return runs.every(w=>TEX_FUNCS[w]!==undefined||TEX_DIFFS.has(w)||TEX_WORDS.has(w.toLowerCase())||/^[A-Z]{2,4}$/.test(w));
 }
 function _texValid(s){
   if(s.replace(/[\s().,;:'!]/g,'').length<2)return false;
@@ -1961,15 +2028,15 @@ function renderMd(text,plain,chunk){
       h=h.replace(/^###\s+(.+)$/gm,'<div style="font-weight:600;margin:10px 0 4px">$1</div>');
       h=h.replace(/^##\s+(.+)$/gm,'<div style="font-weight:700;margin:12px 0 4px">$1</div>');
     }
-    h=h.replace(/^[-•]\s+(.+)$/gm,'<div style="display:flex;gap:6px;margin:3px 0"><span style="color:#3D6FD1;flex-shrink:0">•</span><span>$1</span></div>');
-    h=h.replace(/^(\d+)\.\s+(.+)$/gm,'<div style="display:flex;gap:6px;margin:3px 0"><span style="color:#3D6FD1;font-weight:600;flex-shrink:0">$1.</span><span>$2</span></div>');
+    h=h.replace(/^[-•]\s+(.+)$/gm,'<div style="display:flex;gap:6px;margin:3px 0"><span style="color:'+PALETTE.blue+';flex-shrink:0">•</span><span>$1</span></div>');
+    h=h.replace(/^(\d+)\.\s+(.+)$/gm,'<div style="display:flex;gap:6px;margin:3px 0"><span style="color:'+PALETTE.blue+';font-weight:600;flex-shrink:0">$1.</span><span>$2</span></div>');
     h=h.replace(/\n\n+/g,'<br><br>');
     h=h.replace(/\n/g,'<br>');
     return h;
   }).join('');
   // Sentinels are resolved after joining so enum markers, line breaks and
   // bullet items can wrap around \( … \) math segments without fragmenting
-  html=html.replace(/\x01/g,'<br>').replace(/\x02/g,'<span style="font-weight:600;color:#3D6FD1">').replace(/\x03/g,'</span>');
+  html=html.replace(/\x01/g,'<br>').replace(/\x02/g,'<span style="font-weight:600;color:'+PALETTE.blue+'">').replace(/\x03/g,'</span>');
   if(html.includes('\x04')){
     html='<div class="rd-li">'+html.replace(/\x04/g,'</div><div class="rd-li">')+'</div>';
   }
@@ -2066,7 +2133,7 @@ function renderDangerZone() {
   return `
   <div class="card mb-16">
     <div class="flex items-center justify-between mb-12">
-      <div style="font-size:14px;font-weight:600;color:#C94040">⚠ Weak areas — focus here${weakest.length>1?' ('+weakest.length+')':''}</div>
+      <div style="font-size:14px;font-weight:600;color:${PALETTE.red}">⚠ Weak areas — focus here${weakest.length>1?' ('+weakest.length+')':''}</div>
       <button class="btn btn-ghost btn-sm" onclick="go('progress')">All progress →</button>
     </div>
     ${weakest.map(s => `
@@ -2074,7 +2141,7 @@ function renderDangerZone() {
         <span class="badge" style="background:${s.color}18;color:${s.color};font-size:10px;flex-shrink:0;white-space:nowrap">${s.course} ${s.num}</span>
         <div style="flex:1;font-size:12.5px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${escHtml(s.name)}</div>
         <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-          <span style="font-size:13px;font-weight:700;color:${s.pct < 40 ? '#C94040' : '#C97B30'}">${s.pct}%</span>
+          <span style="font-size:13px;font-weight:700;color:${s.pct < 40 ? PALETTE.red : PALETTE.amber}">${s.pct}%</span>
           <span style="font-size:11px;color:var(--t2)">▶</span>
         </div>
       </div>`).join('')}
@@ -2162,14 +2229,14 @@ function renderOverdueAlerts() {
   if (top.length === 0) return '';
   return `
   <div class="overdue-alert mb-16">
-    <div style="font-size:13px;font-weight:600;color:#C94040;margin-bottom:8px">📣 Topics overdue for review</div>
+    <div style="font-size:13px;font-weight:600;color:${PALETTE.red};margin-bottom:8px">📣 Topics overdue for review</div>
     ${top.map(t => `
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
         <span class="badge" style="background:${t.color}18;color:${t.color};font-size:10px;flex-shrink:0">${t.course}</span>
         <span style="font-size:12.5px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(t.name)}</span>
-        <span style="font-size:11.5px;color:#C94040;flex-shrink:0;font-weight:600">${t.days}d ago</span>
+        <span style="font-size:11.5px;color:${PALETTE.red};flex-shrink:0;font-weight:600">${t.days}d ago</span>
       </div>`).join('')}
-    <button class="btn btn-sm" style="background:#FEE2DC;color:#C94040;border:none;margin-top:8px" onclick="startFC()">Review now →</button>
+    <button class="btn btn-sm" style="background:${PALETTE.redSoft};color:${PALETTE.red};border:none;margin-top:8px" onclick="startFC()">Review now →</button>
   </div>`;
 }
 
@@ -2200,12 +2267,12 @@ function loadPlanForWeek(offset) {
   // Build default plan for this week
   const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
   const defaultChips = [
-    [{label:'CB1 · Flashcards',color:'#6B5DD3',modId:'CB1',type:'flashcards'}],
-    [{label:'CM1 · Flashcards',color:'#3D6FD1',modId:'CM1',type:'flashcards'},{label:'CS1 · Flashcards',color:'#2E9C8E',modId:'CS1',type:'flashcards'}],
-    [{label:'CS1 · Flashcards',color:'#2E9C8E',modId:'CS1',type:'flashcards'}],
-    [{label:'CM1 · Flashcards',color:'#3D6FD1',modId:'CM1',type:'flashcards'}],
-    [{label:'CM1 · Flashcards',color:'#3D6FD1',modId:'CM1',type:'flashcards'},{label:'CB1 · Flashcards',color:'#6B5DD3',modId:'CB1',type:'flashcards'}],
-    [{label:'Review',color:'#7B8595',modId:null,type:null}],
+    [{label:'CB1 · Flashcards',color:PALETTE.purple,modId:'CB1',type:'flashcards'}],
+    [{label:'CM1 · Flashcards',color:PALETTE.blue,modId:'CM1',type:'flashcards'},{label:'CS1 · Flashcards',color:PALETTE.teal,modId:'CS1',type:'flashcards'}],
+    [{label:'CS1 · Flashcards',color:PALETTE.teal,modId:'CS1',type:'flashcards'}],
+    [{label:'CM1 · Flashcards',color:PALETTE.blue,modId:'CM1',type:'flashcards'}],
+    [{label:'CM1 · Flashcards',color:PALETTE.blue,modId:'CM1',type:'flashcards'},{label:'CB1 · Flashcards',color:PALETTE.purple,modId:'CB1',type:'flashcards'}],
+    [{label:'Review',color:PALETTE.gray,modId:null,type:null}],
     [],
   ];
   return days.map((day, i) => {
@@ -2217,7 +2284,7 @@ function loadPlanForWeek(offset) {
 
 function savePlanForWeek(plan, offset) {
   const key = 'tabula_plan_v2_' + weekKey(offset);
-  localStorage.setItem(key, JSON.stringify(plan));
+  try { localStorage.setItem(key, JSON.stringify(plan)); } catch(e) {}
 }
 
 // ========================
@@ -2289,7 +2356,7 @@ document.addEventListener('keydown', function(e) {
         const good=dx>0;
         if(!badge){badge=document.createElement('div');badge.className='swipe-badge';el.appendChild(badge);}
         badge.textContent=good?'✓ GOOD':'↻ AGAIN';
-        badge.style.cssText=`position:absolute;top:14px;${good?'right':'left'}:14px;background:${good?'#2E9C8E':'#C94040'};color:#fff;font-weight:700;font-size:13px;padding:5px 12px;border-radius:8px;font-family:'Lexend',sans-serif;letter-spacing:.03em`;
+        badge.style.cssText=`position:absolute;top:14px;${good?'right':'left'}:14px;background:${good?PALETTE.teal:PALETTE.red};color:#fff;font-weight:700;font-size:13px;padding:5px 12px;border-radius:8px;font-family:'Lexend',sans-serif;letter-spacing:.03em`;
       }else if(badge){badge.remove();}
     }
   },{passive:true});
