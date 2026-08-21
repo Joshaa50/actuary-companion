@@ -21,8 +21,8 @@ function shuffle(arr){
 let state = {
   view:'home',
   module:'ALL',
-  fcIndex:0, fcFlipped:false, fcDeck:[], fcPool:[], fcWeakQueue:[], fcReviewRound:false, fcTotalReviewed:0, fcSessionSize:null, fcUndo:null,
-  fcStarted:false, fcBrowse:false, fcBrowseFilter:'all', fcCounts:{due:0,fresh:0,later:0}, cbOpen:null,
+  fcIndex:0, fcFlipped:false, fcDeck:[], fcPool:[], fcWeakQueue:[], fcReviewRound:false, fcTotalReviewed:0, fcSeen:{}, fcSessionSize:null, fcUndo:null,
+  fcStarted:false, fcBrowse:false, fcBrowseFilter:'all', fcSearch:'', fcCounts:{due:0,fresh:0,later:0}, cbOpen:null,
   planEdit:false, planData:null, examDate:'2026-09-22', dailyGoal:45,
   addingTo:null, addMod:'CM1', addType:'Flashcards', chipDone:{},
   confirmModal:null,
@@ -726,6 +726,7 @@ function renderReadiness(){
             </div>
           </details>
         </div>
+        <div class="readiness-gap">You've <b>seen ${cov}%</b> of your cards and <b>recalled ${mast}%</b> of those — readiness blends the two, so it isn't the share of the syllabus you already know.</div>
         ${lapsed
           ?`<div style="font-size:12.5px;color:#C94040;font-weight:600">⚠ Your exam date has passed — update it so your pacing makes sense again.</div>
             <button class="btn btn-primary btn-sm" style="margin-top:8px" onclick="go('planner')">Update exam date</button>`
@@ -832,6 +833,7 @@ function renderHome(){
   const todayDi=todayIndex();
   const wc=studyStats.weekCards||[0,0,0,0,0,0,0];
   const maxCards=Math.max(...wc,1);
+  const weekTotal=wc.reduce((a,b)=>a+(b||0),0);
   const barData=[
     {d:'M',cards:wc[0],today:todayDi===0},{d:'T',cards:wc[1],today:todayDi===1},{d:'W',cards:wc[2],today:todayDi===2},
     {d:'T',cards:wc[3],today:todayDi===3},{d:'F',cards:wc[4],today:todayDi===4},{d:'S',cards:wc[5],today:todayDi===5},{d:'S',cards:wc[6],today:todayDi===6}
@@ -858,12 +860,15 @@ function renderHome(){
         <div style="font-size:14px;font-weight:600">Study activity</div>
         <div class="text-sm text-secondary">This week</div>
       </div>
-      <div class="bar-chart-wrap">
+      <div class="bar-chart-wrap"${weekTotal===0?' style="position:relative"':''}>
+        ${weekTotal===0?`<div class="bar-empty">No study yet this week — finish a session and your daily activity shows up here.</div>`:''}
         ${barData.map(b=>{
-          const h=b.cards?Math.max(4,Math.round((b.cards/maxCards)*130)):3;
+          // Empty week: flat, muted baseline under the caption (so it reads as an
+          // empty chart, not a broken one) instead of near-invisible 3px stubs.
+          const h=weekTotal===0?4:(b.cards?Math.max(4,Math.round((b.cards/maxCards)*130)):3);
           const cls=b.today?'bar-fill today-bar':(b.cards>0?'bar-fill':'bar-fill light-bar');
           return `<div class="bar-col">
-            <div class="${cls}" style="height:${h}px;width:100%;opacity:${b.cards>0||b.today?1:0.25}"></div>
+            <div class="${cls}" style="height:${h}px;width:100%;opacity:${weekTotal===0?0.3:(b.cards>0||b.today?1:0.25)}"></div>
             <div class="bar-label">${b.d}</div>
           </div>`;
         }).join('')}
@@ -886,10 +891,12 @@ function renderHome(){
         const fill=due>0?Math.round(mast/100*circ*10)/10:0;
         const ringColor=due>0?m.color:'#D0D5DE';
         const nameColor=due>0?'var(--t1)':'var(--t2)';   // theme-aware (was hard-coded #1B2330 → invisible in dark mode)
-        return `<div class="flex items-center gap-8 mb-12" style="cursor:pointer" onclick="go('progress')">
-          <svg width="32" height="32" viewBox="0 0 60 60" style="flex-shrink:0">
+        const aria=`${m.name} — ${due>0?mast+'% mastery, '+due+' cards in pool':'not in pool'}`;
+        return `<div class="flex items-center gap-12 mb-12" style="cursor:pointer" role="button" tabindex="0" aria-label="${escHtml(aria)}" onclick="go('progress')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();go('progress')}">
+          <svg width="46" height="46" viewBox="0 0 60 60" style="flex-shrink:0">
             <circle cx="30" cy="30" r="26" class="ring-bg"/>
             <circle cx="30" cy="30" r="26" class="ring-fill progress-ring" stroke="${ringColor}" stroke-dasharray="${fill} ${circ-fill}"/>
+            <text x="30" y="35.5" text-anchor="middle" font-size="17" font-weight="700" style="fill:${due>0?'var(--t1)':'var(--t3)'}">${due>0?mast+'%':'—'}</text>
           </svg>
           <div style="flex:1;min-width:0">
             <div style="font-size:13px;font-weight:600;color:${nameColor};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.name}</div>
@@ -911,9 +918,9 @@ function renderHome(){
         <div class="flex items-center gap-10 mb-8">
           <input type="checkbox" ${state.chipDone[ti+'-'+i]?'checked':''} onchange="toggleChip(${ti},${i},this.checked)">
           <div class="plan-chip" style="background:${chip.color};flex:1">
-            <span class="plan-chip-label" title="${chip.label}">${chip.label}</span>
+            <span class="plan-chip-label" title="${escHtml(chip.label)}">${chip.label}</span>
           </div>
-          ${chip.modId?`<button class="btn btn-primary btn-sm" onclick="startFromChip('${chip.modId}','${chip.type||''}')">Start</button>`:''}
+          <button class="btn btn-primary btn-sm" onclick="startFromChip('${chip.modId||''}','${chip.type||''}')" title="${chip.modId?'Start '+chip.modId+' flashcards':'Start a review session (all exams, due cards first)'}">Start</button>
         </div>
       `).join('')+(todayChips.length===0?'<div class="text-sm text-secondary">No tasks for today.</div>':'');})()}
     </div>
@@ -1013,10 +1020,15 @@ function renderPlanner(){
         </div>
         ${di===examDi?`<div class="plan-exam-badge" title="${formatExamDate(state.examDate)}">🎓 Exam day</div>`:''}
         ${day.chips.map((chip,ci)=>{
-          const clickable=!state.planEdit&&chip.modId;   // read-only chips jump into that module's flashcards
+          // Outside edit mode every chip is a live shortcut into a session, so they
+          // all get a pointer + keyboard handler (previously the module-less
+          // "Review" chip looked identical but silently did nothing on click).
+          const clickable=!state.planEdit;
+          const act=chip.modId?`startFromChip('${chip.modId}','${chip.type||''}')`:`startFromChip('','')`;
+          const tip=chip.modId?`Start ${chip.modId} flashcards`:'Start a review session (all exams, due cards first)';
           return `
-          <div class="plan-chip" style="background:${chip.color}${clickable?';cursor:pointer':''}"${clickable?` role="button" tabindex="0" title="Start ${chip.modId} flashcards" onclick="startFromChip('${chip.modId}','${chip.type||''}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();startFromChip('${chip.modId}','${chip.type||''}')}"`:''}>
-            <span class="plan-chip-label" title="${chip.label}">${chip.label}</span>
+          <div class="plan-chip" style="background:${chip.color}${clickable?';cursor:pointer':''}"${clickable?` role="button" tabindex="0" title="${escHtml(tip)}" onclick="${act}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${act}}"`:''}>
+            <span class="plan-chip-label" title="${escHtml(chip.label)}">${chip.label}</span>
             ${state.planEdit?`<span onclick="removeChip(${di},${ci})" style="cursor:pointer;opacity:.8;font-size:14px;flex-shrink:0">×</span>`:''}
           </div>`;
         }).join('')}
@@ -1169,12 +1181,12 @@ function renderFlashcards(){
 
   ${state.fcFlipped?`
   <div class="rating-row">
-    <button class="rating-btn rating-again" onclick="rateCard('again')" title="You forgot it — the card resets and comes back very soon"><span class="rk">Again</span><span class="ri">${fmtInterval(previewInterval(card,'again'))}</span></button>
-    <button class="rating-btn rating-hard" onclick="rateCard('hard')" title="You recalled it but it was a real struggle — comes back soon"><span class="rk">Hard</span><span class="ri">${fmtInterval(previewInterval(card,'hard'))}</span></button>
-    <button class="rating-btn rating-good" onclick="rateCard('good')" title="You recalled it with some effort — normal spacing"><span class="rk">Good</span><span class="ri">${fmtInterval(previewInterval(card,'good'))}</span></button>
-    <button class="rating-btn rating-easy" onclick="rateCard('easy')" title="It was effortless — waits the longest before you see it again"><span class="rk">Easy</span><span class="ri">${fmtInterval(previewInterval(card,'easy'))}</span></button>
+    <button class="rating-btn rating-again" onclick="rateCard('again')" title="You forgot it — the card resets, and it also comes back once more this session"><span class="rk">Again</span><span class="ri">${fmtInterval(previewInterval(card,'again'))}</span></button>
+    <button class="rating-btn rating-hard" onclick="rateCard('hard')" title="A real struggle — scheduled sooner, and it also comes back once more this session"><span class="rk">Hard</span><span class="ri">${fmtInterval(previewInterval(card,'hard'))}</span></button>
+    <button class="rating-btn rating-good" onclick="rateCard('good')" title="You recalled it with some effort — normal spacing, done for this session"><span class="rk">Good</span><span class="ri">${fmtInterval(previewInterval(card,'good'))}</span></button>
+    <button class="rating-btn rating-easy" onclick="rateCard('easy')" title="It was effortless — waits the longest, done for this session"><span class="rk">Easy</span><span class="ri">${fmtInterval(previewInterval(card,'easy'))}</span></button>
   </div>
-  <div class="rating-legend">Numbers show how long until this card returns. Rate honestly — <b>Easy</b> pushes it furthest out, <b>Again</b> brings it straight back.</div>
+  <div class="rating-legend">The times show when each card is next <b>scheduled</b>. Cards you rate <b>Again</b> or <b>Hard</b> also come back once more before this session ends — <b>Easy</b> pushes it furthest out.</div>
   <div class="kb-hint"><span class="kb-key">1</span> Again &nbsp; <span class="kb-key">2</span> Hard &nbsp; <span class="kb-key">3</span> Good &nbsp; <span class="kb-key">4</span> Easy</div>
   <div class="swipe-hint">Swipe card&nbsp; → <b>Good</b> &nbsp;·&nbsp; ← <b>Again</b></div>`:`
   <div style="text-align:center" class="text-sm text-secondary">Rate yourself after flipping</div>
@@ -1202,10 +1214,15 @@ function renderFCComplete(total){
   const dueLeft=(state.fcPool||[]).filter(cardIsDue).length;
   const cap=fcSessionCap();
   const nextBatch=Math.min(cap,dueLeft);
+  // Distinct cards vs. total ratings: a card rated Again/Hard comes back in the
+  // review round, so counting ratings can read as "6 cards" on a 5-card deck.
+  const reviews=state.fcTotalReviewed;
+  const unique=Object.keys(state.fcSeen||{}).length||reviews;
+  const retried=Math.max(0,reviews-unique);
   return `<div class="card" style="text-align:center;padding:56px 40px;max-width:500px;margin:0 auto">
     <div style="font-size:40px;margin-bottom:16px">${dueLeft>0?'✅':'🎉'}</div>
     <div style="font-size:20px;font-weight:700;margin-bottom:8px">Session complete!</div>
-    <div class="text-sm text-secondary mb-8">You reviewed ${state.fcTotalReviewed} card${state.fcTotalReviewed!==1?'s':''} this session. Great work!</div>
+    <div class="text-sm text-secondary mb-8">You reviewed <b style="color:var(--t1)">${unique}</b> card${unique!==1?'s':''} this session${retried>0?` — ${reviews} reviews in total, as ${retried} came back for a retry`:''}. Great work!</div>
     <div class="text-sm mb-24" style="color:${dueLeft>0?'#C97B30':'#2E9C8E'};font-weight:600">
       ${dueLeft>0?`${dueLeft} card${dueLeft!==1?'s':''} still due in your pool`:`You're all caught up for today 🎯`}
     </div>
@@ -1330,13 +1347,28 @@ function renderCardBrowser(){
     if(r!==0)return r;
     return (a.sub<b.sub?-1:a.sub>b.sub?1:0);
   });
+  // Free-text search across the question, answer, subtopic and exam so you can
+  // jump straight to a topic/keyword before a mock instead of scrolling the list.
+  const q=(state.fcSearch||'').trim().toLowerCase();
+  if(q){
+    list=list.filter(c=>{
+      const sub=SUB_BY_ID[c.sub];
+      const hay=((c.q||'')+' '+(c.a||'')+' '+(sub?sub.num+' '+sub.name+' '+sub.topic:'')+' '+(c.topic||'')+' '+examOf(c.module)).toLowerCase();
+      return hay.includes(q);
+    });
+  }
   const statusChip=c=>{
     const s=cardStatus(c);
     const m=mastery[cardKey(c)];
     const col=s==='new'?'#3D6FD1':s==='due'?'#C94040':s==='learning'?'#C97B30':'#2E9C8E';
     const lastTxt=m&&m.lastRating?m.lastRating.charAt(0).toUpperCase()+m.lastRating.slice(1):'';
     const when=nextReviewLabel(c);
-    return `<span class="cb-status" style="color:${col};background:${col}14">${lastTxt?lastTxt+' · ':''}${when}</span>`;
+    // "Good · due" is technically right (rated Good, but still on a short learning
+    // step so it's due again) yet reads as a contradiction — spell it out on hover.
+    const tip=s==='new'?'Not studied yet — a new card'
+      :s==='due'?(lastTxt?`Last rated ${lastTxt}, and due again now for a quick retest (still on a short learning step)`:'Due for review now')
+      :(lastTxt?`Last rated ${lastTxt} · next review ${when}`:`Next review ${when}`);
+    return `<span class="cb-status" style="color:${col};background:${col}14" title="${escHtml(tip)}">${lastTxt?lastTxt+' · ':''}${when}</span>`;
   };
   const rows=list.slice(0,400).map(c=>{
     const sub=SUB_BY_ID[c.sub];
@@ -1364,6 +1396,12 @@ function renderCardBrowser(){
     <button class="btn btn-ghost btn-sm" onclick="closeCardBrowser()">← Back</button>
     <div class="text-sm text-secondary">${state.module==='ALL'?'All exams':state.module} · ${cards.length} card${cards.length!==1?'s':''} in your pool</div>
   </div>
+  <div class="cb-search-wrap">
+    <span class="cb-search-icon" aria-hidden="true">⌕</span>
+    <input id="cb-search" class="cb-search" type="search" placeholder="Search cards — keyword, topic or formula…" value="${escHtml(state.fcSearch||'')}" oninput="setCardSearch(this.value)" aria-label="Search cards">
+    ${q?`<button class="cb-search-clear" onclick="setCardSearch('')" aria-label="Clear search" title="Clear search">×</button>`:''}
+  </div>
+  ${q?`<div class="cb-search-count text-sm text-secondary">${list.length} match${list.length!==1?'es':''} for “${escHtml(state.fcSearch.trim())}”${filter!=='all'?' in '+meta[filter].label:''}</div>`:''}
   <div class="cb-filters">
     ${['all','due','learning','solid','new'].map(k=>`
       <button class="cb-filter${filter===k?' cb-filter-active':''}" style="--fc:${meta[k].color}" onclick="setBrowseFilter('${k}')">${meta[k].label} <span class="cb-count">${meta[k].n}</span></button>
@@ -1372,7 +1410,7 @@ function renderCardBrowser(){
   <div class="cb-legend text-sm text-secondary">
     <b>Solid — waiting</b> are cards you rated Good/Easy; spaced repetition is deliberately holding them back until the date shown, so they won't be asked before then.
   </div>
-  ${list.length===0?`<div class="card" style="text-align:center;padding:40px">No cards in this category.</div>`:`<div class="cb-list">${rows}</div>${list.length>400?`<div class="text-sm text-secondary" style="text-align:center;margin-top:12px">Showing first 400 of ${list.length}.</div>`:''}`}`;
+  ${list.length===0?`<div class="card" style="text-align:center;padding:40px">${q?`No cards match “${escHtml(state.fcSearch.trim())}”. <button class="btn btn-ghost btn-sm" style="margin-left:8px" onclick="setCardSearch('')">Clear search</button>`:'No cards in this category.'}</div>`:`<div class="cb-list">${rows}</div>${list.length>400?`<div class="text-sm text-secondary" style="text-align:center;margin-top:12px">Showing first 400 of ${list.length}. Search to narrow down.</div>`:''}`}`;
 }
 
 // ========================
@@ -1505,7 +1543,7 @@ window.startFC=function(){
   state.view='flashcards';
   state.fcStarted=true; state.fcBrowse=false;
   state.fcIndex=0; state.fcFlipped=false; state.fcWeakQueue=[]; state.fcReviewRound=false;
-  state.fcTotalReviewed=0; state.fcUndo=null;
+  state.fcTotalReviewed=0; state.fcSeen={}; state.fcUndo=null;
   buildDecks();
   render();
 };
@@ -1517,18 +1555,27 @@ window.exitFC=function(dest){
   render();
 };
 
-window.openCardBrowser=function(){ state.fcBrowse=true; state.cbOpen=null; render(); };
-window.closeCardBrowser=function(){ state.fcBrowse=false; state.cbOpen=null; render(); };
+window.openCardBrowser=function(){ state.fcBrowse=true; state.cbOpen=null; state.fcSearch=''; render(); };
+window.closeCardBrowser=function(){ state.fcBrowse=false; state.cbOpen=null; state.fcSearch=''; render(); };
 window.setBrowseFilter=function(f){ state.fcBrowseFilter=f; state.cbOpen=null; render(); };
 // Expand/collapse a card's answer preview inline in the browser (accordion).
 window.cbToggle=function(key){ state.cbOpen=state.cbOpen===key?null:key; renderKeepScroll(); };
+// Live card-browser search. render() rebuilds #app, so restore focus + caret to
+// the search box afterwards or typing a second character would lose focus.
+window.setCardSearch=function(v){
+  state.fcSearch=v;
+  state.cbOpen=null;
+  render();
+  const el=document.getElementById('cb-search');
+  if(el){ el.focus(); try{const n=el.value.length;el.setSelectionRange(n,n);}catch(e){} }
+};
 
 window.setModule=function(mod){
   state.module=mod;
   // On the start screen / browser this just refilters the counts. Mid-session it
   // restarts the deck in the newly chosen exam.
   if(state.fcStarted&&!state.fcBrowse){
-    state.fcIndex=0;state.fcFlipped=false;state.fcWeakQueue=[];state.fcReviewRound=false;state.fcTotalReviewed=0;
+    state.fcIndex=0;state.fcFlipped=false;state.fcWeakQueue=[];state.fcReviewRound=false;state.fcTotalReviewed=0;state.fcSeen={};
     buildDecks();
   }
   render();
@@ -1559,10 +1606,15 @@ window.rateCard=function(rating){
       m:mastery[key]?JSON.stringify(mastery[key]):null,
       stats:JSON.stringify(studyStats),
       deck:state.fcDeck.slice(),weak:state.fcWeakQueue.slice(),pool:(state.fcPool||[]).slice(),
+      seen:JSON.stringify(state.fcSeen||{}),
       index:state.fcIndex,review:state.fcReviewRound,total:state.fcTotalReviewed
     };
     recordCardRating(key, rating);
     if(rating==='again'||rating==='hard') state.fcWeakQueue.push(card);
+    // Distinct cards touched this session (so the completion screen can separate
+    // "cards reviewed" from total ratings when a difficult card came back).
+    if(!state.fcSeen)state.fcSeen={};
+    state.fcSeen[key]=true;
     state.fcTotalReviewed++;
   }
   state.fcIndex++;
@@ -1580,7 +1632,7 @@ window.rateCard=function(rating){
 
 window.resetFC=function(){
   state.fcStarted=true;state.fcBrowse=false;
-  state.fcIndex=0;state.fcFlipped=false;state.fcWeakQueue=[];state.fcReviewRound=false;state.fcTotalReviewed=0;state.fcUndo=null;buildDecks();
+  state.fcIndex=0;state.fcFlipped=false;state.fcWeakQueue=[];state.fcReviewRound=false;state.fcTotalReviewed=0;state.fcSeen={};state.fcUndo=null;buildDecks();
   render();
 };
 
@@ -1592,6 +1644,7 @@ window.undoRating=function(){
   studyStats=JSON.parse(u.stats);saveStudyStats();
   state.fcDeck=u.deck;state.fcWeakQueue=u.weak;state.fcPool=u.pool;
   state.fcIndex=u.index;state.fcReviewRound=u.review;state.fcTotalReviewed=u.total;
+  if(u.seen!==undefined){try{state.fcSeen=JSON.parse(u.seen);}catch(e){}}
   state.fcFlipped=true;state.fcUndo=null;
   render();showToast('Undid last rating');
 };
@@ -1746,12 +1799,10 @@ window.toggleChip=function(dayIndex,chipIndex,val){
 };
 
 window.startFromChip=function(modId,type){
-  if(modId){
-    state.module=examOf(modId)||'ALL';
-    startFC();
-  }else{
-    go('home');
-  }
+  // A plain "Review" chip carries no module — start an all-exams session, which
+  // review-first pacing leads with your due cards (exactly what "review" means).
+  state.module = modId ? (examOf(modId)||'ALL') : 'ALL';
+  startFC();
 };
 
 function escHtml(s){
