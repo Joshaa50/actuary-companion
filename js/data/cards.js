@@ -1224,4 +1224,12 @@ const EXTRA_CARDS = [
   {module:"CB1",sub:"acc-proflik",color:"#6B5DD3",topic:"Interpreting accounts",q:"What are the general limitations of ratio analysis?",a:"Ratios use historic figures; accounting policies differ between companies; a single year may be distorted by one-off items; balance sheet figures are a snapshot at one date; and ratios raise questions rather than answering them."},
 ];
 
-const CARDS = [...CARDS_BASE, ...EXTRA_CARDS];
+// WeakSpot cards from CS1 revision sessions (re-test these). Add new ones here.
+const WEAKSPOT_CARDS = [
+  {module:'CS1A',sub:'data-aims',color:'#2E9C8E',topic:'WeakSpot: Data analysis',q:'A question asks whether there is evidence that claim frequency has "genuinely" or "significantly" changed. Which aim of data analysis is this?',a:'Inferential. Words like genuinely, significant and evidence mean we are judging whether a pattern is more than random variation, using a test or confidence interval. Descriptive only summarises the data.'},
+  {module:'CS1A',sub:'data-aims',color:'#2E9C8E',topic:'WeakSpot: Data analysis',q:'Besides data quality and computing capacity, what concerns must you always mention for big or personal data?',a:'Privacy and consent, regulation (data protection law such as GDPR), and ethics, including the risk of unfair discrimination.'},
+  {module:'CS1A',sub:'data-aims',color:'#2E9C8E',topic:'WeakSpot: Data analysis',q:'Is the data analysis process linear or iterative? Which stage usually takes the most time?',a:'Iterative: you often loop back, for example to collect more data after exploring it. Cleaning (processing) the data usually takes the most time.'},
+  {module:'CS1A',sub:'data-aims',color:'#2E9C8E',topic:'WeakSpot: Data analysis',q:'Put these last stages of a data analysis in order: monitor, model, communicate.',a:'Model, then communicate the results, then monitor and update the analysis.'},
+];
+
+const CARDS = [...CARDS_BASE, ...EXTRA_CARDS, ...WEAKSPOT_CARDS];
