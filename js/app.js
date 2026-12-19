@@ -46,7 +46,7 @@ let state = {
   module:'ALL',
   fcIndex:0, fcFlipped:false, fcDeck:[], fcPool:[], fcWeakQueue:[], fcReviewRound:false, fcTotalReviewed:0, fcSeen:{}, fcSessionSize:null, fcUndo:null,
   fcStarted:false, fcBrowse:false, fcBrowseFilter:'all', fcSearch:'', fcCounts:{due:0,fresh:0,later:0}, cbOpen:null,
-  planEdit:false, planData:null, examDate:'2026-09-22', dailyGoal:45,
+  planEdit:false, planData:null, examDate:'2027-04-13', dailyGoal:45,
   addingTo:null, addMod:'CM1', addType:'Flashcards', chipDone:{},
   confirmModal:null,
   expandedTopics:{},
@@ -77,6 +77,9 @@ window.cycleTheme=function(){
 function themeIcon(t){return t==='dark'?'🌙':t==='light'?'☀️':'🌗';}
 
 // Pool (checked subtopic ids)
+// Only syllabus papers / cards for the exams you're sitting (see ACTIVE_EXAMS)
+const SYLLABUS_ACTIVE=SYLLABUS.filter(c=>examActive(c.code));
+function inPool(c){return !!pool[c.sub]&&examActive(c.module);}
 function loadPool(){
   try{
     const s=localStorage.getItem('tabula_pool_v1');
@@ -284,7 +287,7 @@ function checkMilestones(){
 
 // --- Exam readiness & pacing ---
 function poolCoveragePct(){
-  const pooled=CARDS.filter(c=>pool[c.sub]);
+  const pooled=CARDS.filter(c=>inPool(c));
   if(!pooled.length)return 0;
   const seen=pooled.filter(c=>{const m=mastery[cardKey(c)];return m&&m.seen>0;}).length;
   return Math.round(seen/pooled.length*100);
@@ -295,7 +298,7 @@ function examReadiness(){
   return Math.max(0,Math.min(100,Math.round(cov*0.4+mast*0.6)));
 }
 function unseenPoolCount(){
-  return CARDS.filter(c=>pool[c.sub]).filter(c=>{const m=mastery[cardKey(c)];return !m||m.seen<1;}).length;
+  return CARDS.filter(c=>inPool(c)).filter(c=>{const m=mastery[cardKey(c)];return !m||m.seen<1;}).length;
 }
 function cardsPerDayNeeded(){
   const days=daysToExamSigned();
@@ -353,7 +356,7 @@ function showToast(msg){
 // Compute overall mastery across all subtopics (unseen subtopics count as 0%)
 function computeOverallMastery(){
   const allSubs=[];
-  SYLLABUS.forEach(c=>c.topics.forEach(t=>t.subs.forEach(s=>allSubs.push(s.id))));
+  SYLLABUS_ACTIVE.forEach(c=>c.topics.forEach(t=>t.subs.forEach(s=>allSubs.push(s.id))));
   if(!allSubs.length) return 0;
   return Math.round(allSubs.reduce((a,id)=>a+subMastery(id),0)/allSubs.length);
 }
@@ -373,7 +376,7 @@ function moduleCardMastery(modId){
 
 // Count cards available for a module (in pool)
 function moduleCardsDue(modId){
-  return CARDS.filter(c=>examOf(c.module)===modId&&pool[c.sub]).length;
+  return CARDS.filter(c=>examOf(c.module)===modId&&inPool(c)).length;
 }
 
 function loadChipDone(){
@@ -403,11 +406,13 @@ function loadExamDate(){
       const o=JSON.parse(s);
       // Repair a date corrupted by an earlier build (or a stray edit) so the
       // countdown can't get stuck on garbage the user has no way to clear.
-      if(o&&!sanitizeExamDate(o.examDate))o.examDate='2026-09-22';
+      if(o&&!sanitizeExamDate(o.examDate))o.examDate=CS1_EXAMS.A;
+      // The old default (Sept 2026) has passed: move to the CS1A sitting.
+      if(o&&o.examDate<'2027-01-01')o.examDate=CS1_EXAMS.A;
       return o;
     }
   }catch(e){}
-  return {examDate:'2026-09-22',dailyGoal:45,sessionSize:null};
+  return {examDate:CS1_EXAMS.A,dailyGoal:45,sessionSize:null};
 }
 function saveExamDate(){try{localStorage.setItem('tabula_examdate_v1',JSON.stringify({examDate:state.examDate,dailyGoal:state.dailyGoal,sessionSize:state.fcSessionSize}));}catch(e){}}
 
@@ -502,7 +507,7 @@ function cardStatus(c){
 }
 
 // Cards in the study pool that are due for review today (drives the nav badges).
-function poolDueCount(){return CARDS.filter(c=>pool[c.sub]&&cardIsDue(c)).length;}
+function poolDueCount(){return CARDS.filter(c=>inPool(c)&&cardIsDue(c)).length;}
 
 // How many brand-new cards one session may introduce. Review-first: reviews that
 // are actually due always take priority, and new material is rationed so a big
@@ -516,7 +521,7 @@ function buildDecks(){
   let cards=CARDS;
   if(state.drillSub){cards=cards.filter(c=>c.sub===state.drillSub);state.drillSub=null;}
   else if(state.module!=='ALL') cards=cards.filter(c=>examOf(c.module)===state.module);
-  cards=cards.filter(c=>pool[c.sub]);
+  cards=cards.filter(c=>inPool(c));
   cards=shuffle(cards);
   // Split the eligible cards three ways.
   //   due   — already studied and scheduled for today or earlier (the review backlog)
@@ -606,7 +611,7 @@ function render(){
   }
   // Set indeterminate state on topic checkboxes (partial selection)
   if(state.view==='progress'){
-    SYLLABUS.forEach(course=>course.topics.forEach(topic=>{
+    SYLLABUS_ACTIVE.forEach(course=>course.topics.forEach(topic=>{
       const el=document.getElementById('tc-'+topic.id);
       if(el){
         const pooled=topic.subs.filter(s=>pool[s.id]).length;
@@ -619,7 +624,7 @@ function render(){
 
 const NAV_VIEWS=[
   {id:'home',label:'Dashboard',icon:`<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><rect x="3" y="3" width="6" height="6" rx="1.6" fill="currentColor"/><rect x="11" y="3" width="6" height="6" rx="1.6" fill="currentColor" opacity=".4"/><rect x="3" y="11" width="6" height="6" rx="1.6" fill="currentColor" opacity=".4"/><rect x="11" y="11" width="6" height="6" rx="1.6" fill="currentColor"/></svg>`},
-  {id:'planner',label:'Planner',icon:`<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><rect x="3" y="4.5" width="14" height="12.5" rx="2.4" stroke="currentColor" stroke-width="1.7"/><path d="M3 8h14M7 3v3M13 3v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`},
+  {id:'timetable',label:'Timetable',icon:`<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><rect x="3" y="4.5" width="14" height="12.5" rx="2.4" stroke="currentColor" stroke-width="1.7"/><path d="M3 8h14M7 3v3M13 3v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="m7.5 12 1.8 1.8 3.4-3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`},
   {id:'flashcards',label:'Flashcards',icon:`<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><rect x="5" y="5.5" width="12" height="9" rx="2.2" stroke="currentColor" stroke-width="1.7"/><path d="M3.4 8v6a2 2 0 0 0 2 2h7.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" opacity=".45"/></svg>`},
   {id:'read',label:'Read',icon:`<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M10 5.5C8.4 4.4 6.2 4 3.5 4v11.5c2.7 0 4.9.4 6.5 1.5 1.6-1.1 3.8-1.5 6.5-1.5V4c-2.7 0-4.9.4-6.5 1.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 5.5V17" stroke="currentColor" stroke-width="1.7"/></svg>`},
   {id:'progress',label:'Progress',icon:`<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M4 16V9M10 16V4M16 16v-4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`},
@@ -731,7 +736,7 @@ function renderWelcome(){
       <button class="btn btn-primary" onclick="go('flashcards')">Start flashcards</button>
       <button class="btn btn-ghost" onclick="go('progress')">Choose your topics</button>
     </div>
-    <div style="font-size:12px;color:var(--t3);margin-top:14px">${CARDS.length} flashcards ready · ${daysToExam()} days to your exam</div>
+    <div style="font-size:12px;color:var(--t3);margin-top:14px">${CARDS.filter(c=>examActive(c.module)).length} CS1 flashcards ready · ${daysToExam()} days to your exam</div>
   </div>`;
 }
 
@@ -883,14 +888,15 @@ function renderHome(){
     {d:'M',cards:wc[0],today:todayDi===0},{d:'T',cards:wc[1],today:todayDi===1},{d:'W',cards:wc[2],today:todayDi===2},
     {d:'T',cards:wc[3],today:todayDi===3},{d:'F',cards:wc[4],today:todayDi===4},{d:'S',cards:wc[5],today:todayDi===5},{d:'S',cards:wc[6],today:todayDi===6}
   ];
-  const dueCount=CARDS.filter(c=>pool[c.sub]).length;
+  const dueCount=CARDS.filter(c=>inPool(c)).length;
   const overallMastPct=computeOverallMastery();
   const totalReviewed=totalCardsSeen();
 
   return `
+  ${renderTodaySession()}
   ${firstRun ? renderWelcome() : renderNudges()+renderOverdueAlerts()}
   <div class="grid-4 mb-16">
-    ${statCard(dueCount,'Cards in pool','Across all modules')}
+    ${statCard(dueCount,'Cards in pool','From ticked topics')}
     ${statCard(overallMastPct+'%','Overall mastery','Based on card ratings')}
     ${statCard(studyStats.streak,'Day streak','Keep it up!')}
     ${statCard(examLapsed()?'Passed':daysToExamSigned()===0?'Today':daysToExam()+'d','To exam',formatExamDate(state.examDate))}
@@ -954,22 +960,7 @@ function renderHome(){
   </div>
 
   <div class="grid-2">
-    <div class="card">
-      <div class="flex items-center justify-between mb-16">
-        <div style="font-size:14px;font-weight:600">Today's plan</div>
-        <button class="btn btn-ghost btn-sm" onclick="go('planner')">View planner</button>
-      </div>
-      ${(()=>{const ti=todayIndex();const todayChips=loadPlanForWeek(0)[ti].chips||[];return todayChips.map((chip,i)=>`
-        <div class="flex items-center gap-10 mb-8">
-          <input type="checkbox" ${state.chipDone[chipDoneKey(ti,i)]?'checked':''} onchange="toggleChip(${ti},${i},this.checked)">
-          <div class="plan-chip" style="background:${chip.color};flex:1">
-            <span class="plan-chip-label" title="${escHtml(chip.label)}">${chip.label}</span>
-          </div>
-          <button class="btn btn-primary btn-sm" onclick="startFromChip('${chip.modId||''}','${chip.type||''}')" title="${chip.modId?'Start '+chip.modId+' flashcards':'Start a review session (all exams, due cards first)'}">Start</button>
-        </div>
-      `).join('')+(todayChips.length===0?'<div class="text-sm text-secondary">No tasks for today.</div>':'');})()}
-    </div>
-
+    <!-- Old weekly-planner "Today's plan" card replaced by the CS1 timetable card at the top of Home -->
     <div class="card">
       <div class="flex items-center justify-between mb-16">
         <div style="font-size:14px;font-weight:600">Study streak</div>
@@ -1152,7 +1143,7 @@ function renderFlashcards(){
   // exam/pool has no cards at all, or every due + new card is done and only
   // future-scheduled cards remain (all caught up for today).
   if(cards.length===0){
-    const eligible=CARDS.filter(c=>pool[c.sub]&&(state.module==='ALL'||examOf(c.module)===state.module));
+    const eligible=CARDS.filter(c=>inPool(c)&&(state.module==='ALL'||examOf(c.module)===state.module));
     if(eligible.length===0){
       return `<div class="card" style="text-align:center;padding:60px 40px">
         <div style="font-size:32px;margin-bottom:12px">🃏</div>
@@ -1291,7 +1282,7 @@ function renderFCComplete(total){
 // Per-exam due / new / total counts for the pooled cards, so the picker can show
 // what's waiting before you commit to a session.
 function examCardStats(examId){
-  const cs=CARDS.filter(c=>pool[c.sub]&&(examId==='ALL'||examOf(c.module)===examId));
+  const cs=CARDS.filter(c=>inPool(c)&&(examId==='ALL'||examOf(c.module)===examId));
   let due=0,fresh=0;
   for(const c of cs){
     const m=mastery[cardKey(c)];
@@ -1374,7 +1365,7 @@ function renderFCStart(){
 // (last rated Again/Hard), or solid & scheduled out (last rated Good/Easy, "won't
 // be asked for a while"). Filterable, respects the current exam + study pool.
 function renderCardBrowser(){
-  const cards=CARDS.filter(c=>pool[c.sub]&&(state.module==='ALL'||examOf(c.module)===state.module));
+  const cards=CARDS.filter(c=>inPool(c)&&(state.module==='ALL'||examOf(c.module)===state.module));
   const buckets={new:[],due:[],learning:[],solid:[]};
   cards.forEach(c=>buckets[cardStatus(c)].push(c));
   const meta={
@@ -1478,7 +1469,7 @@ function coursePoolPct(course){
 // existing coverage/mastery helpers work unchanged.
 function examGroups(){
   const order=[], byId={};
-  SYLLABUS.forEach(course=>{
+  SYLLABUS_ACTIVE.forEach(course=>{
     const code=examOf(course.code);
     if(!byId[code]){
       const mod=MODULES.find(m=>m.id===code);
@@ -1493,7 +1484,7 @@ function examGroups(){
 
 function renderProgress(){
   const allSubs=[];
-  SYLLABUS.forEach(c=>c.topics.forEach(t=>t.subs.forEach(s=>allSubs.push(s.id))));
+  SYLLABUS_ACTIVE.forEach(c=>c.topics.forEach(t=>t.subs.forEach(s=>allSubs.push(s.id))));
   const checked=allSubs.filter(id=>pool[id]).length;
 
   return `
@@ -1747,7 +1738,7 @@ function applyPoolAll(val){
   const validIds=new Set();
   SYLLABUS.forEach(c=>c.topics.forEach(t=>t.subs.forEach(s=>validIds.add(s.id))));
   Object.keys(pool).forEach(k=>{if(!validIds.has(k)) delete pool[k];});
-  validIds.forEach(id=>{pool[id]=val;});
+  SYLLABUS_ACTIVE.forEach(c=>c.topics.forEach(t=>t.subs.forEach(s=>{pool[s.id]=val;})));
   savePool();
   invalidateDecks();
   render();
@@ -2124,7 +2115,7 @@ function renderDangerZone() {
   // keeps day one clean while still surfacing real gaps as they build up.
   const WEAK_PCT = 60; // studied topics scoring below this are flagged
   const rows = [];
-  SYLLABUS.forEach(course => {
+  SYLLABUS_ACTIVE.forEach(course => {
     course.topics.forEach(topic => {
       topic.subs.forEach(sub => {
         if (!pool[sub.id]) return;
@@ -2169,7 +2160,7 @@ window.drillSubTopic = function(subId) {
     }
     if (modId !== 'ALL') break;
   }
-  const matchingCards = CARDS.filter(c=>c.sub===subId&&pool[c.sub]);
+  const matchingCards = CARDS.filter(c=>c.sub===subId&&inPool(c));
   if(matchingCards.length===0){
     showToast(`No flashcards for this topic yet`);
     return;
@@ -2222,7 +2213,7 @@ function renderOverdueAlerts() {
   // simply waiting in the normal flashcard queue instead.
   const now = Date.now();
   const overdue = [];
-  SYLLABUS.forEach(course => {
+  SYLLABUS_ACTIVE.forEach(course => {
     course.topics.forEach(topic => {
       topic.subs.forEach(sub => {
         if (!pool[sub.id]) return;
