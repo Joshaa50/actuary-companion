@@ -53,6 +53,7 @@ let state = {
   expandedCourses:{CM1:true, CS1:true, CB1:true},
   planWeekOffset:0,
   drillSub: null,
+  readOpen: null, ttShowAll: false,
   theme:'auto',
 };
 
@@ -620,6 +621,7 @@ const NAV_VIEWS=[
   {id:'home',label:'Dashboard',icon:`<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><rect x="3" y="3" width="6" height="6" rx="1.6" fill="currentColor"/><rect x="11" y="3" width="6" height="6" rx="1.6" fill="currentColor" opacity=".4"/><rect x="3" y="11" width="6" height="6" rx="1.6" fill="currentColor" opacity=".4"/><rect x="11" y="11" width="6" height="6" rx="1.6" fill="currentColor"/></svg>`},
   {id:'planner',label:'Planner',icon:`<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><rect x="3" y="4.5" width="14" height="12.5" rx="2.4" stroke="currentColor" stroke-width="1.7"/><path d="M3 8h14M7 3v3M13 3v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`},
   {id:'flashcards',label:'Flashcards',icon:`<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><rect x="5" y="5.5" width="12" height="9" rx="2.2" stroke="currentColor" stroke-width="1.7"/><path d="M3.4 8v6a2 2 0 0 0 2 2h7.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" opacity=".45"/></svg>`},
+  {id:'read',label:'Read',icon:`<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M10 5.5C8.4 4.4 6.2 4 3.5 4v11.5c2.7 0 4.9.4 6.5 1.5 1.6-1.1 3.8-1.5 6.5-1.5V4c-2.7 0-4.9.4-6.5 1.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 5.5V17" stroke="currentColor" stroke-width="1.7"/></svg>`},
   {id:'progress',label:'Progress',icon:`<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M4 16V9M10 16V4M16 16v-4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`},
 ];
 
@@ -672,8 +674,8 @@ function formatExamDate(d){
 }
 
 function renderTopbar(){
-  const titles={home:'Dashboard',planner:'Weekly Planner',flashcards:'Flashcards',progress:'Topics & Progress'};
-  const subs={home:'Good luck today — keep going!',planner:'Plan your study week',flashcards:'Spaced repetition review',progress:'Choose the topics you\'re studying · ticked sections feed your flashcards'};
+  const titles={home:'Dashboard',planner:'Weekly Planner',flashcards:'Flashcards',progress:'Topics & Progress',read:'Read',timetable:'CS1 Timetable'};
+  const subs={home:'Good luck today — keep going!',planner:'Plan your study week',flashcards:'Spaced repetition review',progress:'Choose the topics you\'re studying · ticked sections feed your flashcards',read:'Short notes for your next sessions',timetable:'Your CS1 revision plan, day by day'};
   return `<div class="topbar">
     <div>
       <div class="topbar-title">${titles[state.view]||''}</div>
@@ -705,6 +707,8 @@ function renderView(){
     case 'planner': return renderPlanner();
     case 'flashcards': return renderFlashcards();
     case 'progress': return renderProgress();
+    case 'read': return renderRead();
+    case 'timetable': return renderTimetable();
     default: return renderHome();
   }
 }
@@ -1572,6 +1576,7 @@ function subMastery(id){
 // ========================
 window.go=function(view){
   state.view=view;
+  if(view==='read')state.readOpen=null;
   // Flashcards: don't reset here. Landing on the tab resumes an in-progress
   // session (the whole point of the fix); the start screen shows only when no
   // session is running. Explicit "study now" actions call startFC() instead.
@@ -2059,6 +2064,8 @@ window.exportData = function() {
     chipDone: state.chipDone,
     history: studyHistory,
     badges,
+    reads: readDone,
+    timetable: ttDone,
     exportedAt: new Date().toISOString(),
     version: 3,
   };
@@ -2094,6 +2101,8 @@ window.triggerImport = function() {
         if (data.chipDone) { state.chipDone = data.chipDone; saveChipDone(); }
         if (Array.isArray(data.history)) { studyHistory = data.history; saveHistory(); }
         if (data.badges) { badges = data.badges; saveBadges(); }
+        if (data.reads) { readDone = data.reads; saveReadDone(); }
+        if (data.timetable) { ttDone = data.timetable; saveTtDone(); }
         render();
         showToast('Backup restored successfully');
       } catch(err) {
