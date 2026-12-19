@@ -933,6 +933,31 @@ function renderHome(){
 
     <div class="card">
       <div class="flex items-center justify-between mb-16">
+        <div style="font-size:14px;font-weight:600">Study streak</div>
+        <div style="font-size:20px;font-weight:700;color:${PALETTE.gold}">🔥 ${studyStats.streak}</div>
+      </div>
+      <div class="streak-dots mb-12">
+        ${Array.from({length:Math.max(studyStats.streak,7)},(_,i)=>`<div class="streak-dot" style="background:${i<studyStats.streak?PALETTE.gold:'var(--border)'}"></div>`).join('')}
+      </div>
+      <div class="text-xs text-secondary">${studyStats.streak} day${studyStats.streak!==1?'s':''} in a row</div>
+      <div style="margin-top:20px">
+        <div class="flex items-center justify-between mb-8">
+          <div style="font-size:13px;font-weight:600">Total cards reviewed</div>
+          <div style="font-size:13px;font-weight:700">${totalReviewed}</div>
+        </div>
+        <div class="flex items-center justify-between">
+          <div style="font-size:13px;font-weight:600">Cards today</div>
+          <div style="font-size:13px;font-weight:700">${studyStats.todayCards}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  ${MODULES.length>1?renderModuleMastery():''}`;
+}
+
+function renderModuleMastery(){
+  return `<div class="card mt-16">
+      <div class="flex items-center justify-between mb-16">
         <div style="font-size:14px;font-weight:600">Module mastery</div>
       </div>
       ${MODULES.map(m=>{
@@ -957,31 +982,7 @@ function renderHome(){
         </div>`;
       }).join('')}
     </div>
-  </div>
-
-  <div class="grid-2">
-    <!-- Old weekly-planner "Today's plan" card replaced by the CS1 timetable card at the top of Home -->
-    <div class="card">
-      <div class="flex items-center justify-between mb-16">
-        <div style="font-size:14px;font-weight:600">Study streak</div>
-        <div style="font-size:20px;font-weight:700;color:${PALETTE.gold}">🔥 ${studyStats.streak}</div>
-      </div>
-      <div class="streak-dots mb-12">
-        ${Array.from({length:Math.max(studyStats.streak,7)},(_,i)=>`<div class="streak-dot" style="background:${i<studyStats.streak?PALETTE.gold:'var(--border)'}"></div>`).join('')}
-      </div>
-      <div class="text-xs text-secondary">${studyStats.streak} day${studyStats.streak!==1?'s':''} in a row</div>
-      <div style="margin-top:20px">
-        <div class="flex items-center justify-between mb-8">
-          <div style="font-size:13px;font-weight:600">Total cards reviewed</div>
-          <div style="font-size:13px;font-weight:700">${totalReviewed}</div>
-        </div>
-        <div class="flex items-center justify-between">
-          <div style="font-size:13px;font-weight:600">Cards today</div>
-          <div style="font-size:13px;font-weight:700">${studyStats.todayCards}</div>
-        </div>
-      </div>
-    </div>
-  </div>`;
+`;
 }
 
 function statCard(value,label,sub){
