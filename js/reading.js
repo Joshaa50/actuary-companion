@@ -169,7 +169,7 @@ function renderReading(r){
     <div class="rd-eyebrow">${escHtml(r.code)} · ${escHtml(r.paper)} · ${r.mins} min</div>
     <h1 class="rd-title">${escHtml(r.title)}</h1>
     <p class="rd-intro">${escHtml(r.intro)}</p>
-    ${r.sections.map(s=>`<section class="rd-sec"><h2>${escHtml(s.h)}</h2><div class="rd-body">${rdMd(s.body)}</div></section>`).join('')}
+    ${r.sections.map(s=>`<section class="rd-sec${s.another?' rd-another':''}">${s.another?'<div class="rd-another-tag">Explained another way</div>':''}<h2>${escHtml(s.h)}</h2><div class="rd-body">${rdMd(s.body)}</div></section>`).join('')}
     <div class="rd-trap"><b>⚠️ Trap</b><div>${rdMd(r.trap)}</div></div>
     <section class="rd-sec"><h2>Check yourself</h2>
       ${r.check.map((c,i)=>`<details class="rd-q"><summary><span class="rd-qn">${i+1}</span><span>${rdMd(c.q)}</span></summary><div class="rd-a">${rdMd(c.a)}</div></details>`).join('')}

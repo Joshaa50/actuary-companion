@@ -3,6 +3,8 @@
 // few check-yourself questions. Bodies use **bold**, "- " bullets and plain Unicode maths (no LaTeX,
 // so notes still read properly offline if MathJax hasn't been cached).
 // R code that needs a dollar sign must write it as \$ (e.g. pca\$sdev).
+// A section with another:true is shown as "Explained another way": use it when
+// Josh flags a topic he's unsure of, to re-explain it more simply.
 // sub = the syllabus.js subtopic id, so "Practise these cards" can drill it.
 const READINGS = [
   {

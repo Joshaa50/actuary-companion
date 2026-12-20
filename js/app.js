@@ -79,7 +79,15 @@ function themeIcon(t){return t==='dark'?'🌙':t==='light'?'☀️':'🌗';}
 // Pool (checked subtopic ids)
 // Only syllabus papers / cards for the exams you're sitting (see ACTIVE_EXAMS)
 const SYLLABUS_ACTIVE=SYLLABUS.filter(c=>examActive(c.code));
-function inPool(c){return !!pool[c.sub]&&examActive(c.module);}
+// The deck follows the project (see focus.js): studied topics, the next session, weak spots.
+function inPool(c){return examActive(c.module)&&(isWeakCard(c)||FOCUS_SUBS.has(c.sub));}
+// Deck filters on the Flashcards screen (state.module holds the chosen id).
+const DECKS=[
+  {id:'ALL',label:'My topics',sub:'Sessions so far, the next one, and weak spots',color:'#2E9C8E'},
+  {id:'WEAK',label:'Weak spots',sub:'Only things you got wrong in sessions',color:'#C94040'},
+];
+function deckMatch(c,f){return f==='ALL'||!f?true:f==='WEAK'?isWeakCard(c):examOf(c.module)===f;}
+function deckLabel(f){const d=DECKS.find(x=>x.id===f);return d?d.label:f;}
 function loadPool(){
   try{
     const s=localStorage.getItem('tabula_pool_v1');
@@ -520,7 +528,7 @@ function newCardCap(){
 function buildDecks(){
   let cards=CARDS;
   if(state.drillSub){cards=cards.filter(c=>c.sub===state.drillSub);state.drillSub=null;}
-  else if(state.module!=='ALL') cards=cards.filter(c=>examOf(c.module)===state.module);
+  else if(state.module!=='ALL') cards=cards.filter(c=>deckMatch(c,state.module));
   cards=cards.filter(c=>inPool(c));
   cards=shuffle(cards);
   // Split the eligible cards three ways.
@@ -543,7 +551,7 @@ function buildDecks(){
     if(+an!==+bn)return an-bn;
     return subMastery(a.sub)-subMastery(b.sub);
   });
-  fresh.sort((a,b)=>subMastery(a.sub)-subMastery(b.sub));
+  fresh.sort((a,b)=>(isWeakCard(b)-isWeakCard(a))||(subMastery(a.sub)-subMastery(b.sub)));
   later.sort((a,b)=>new Date(mastery[cardKey(a)].nextReview||0)-new Date(mastery[cardKey(b)].nextReview||0));
   state.fcCounts={due:due.length,fresh:fresh.length,later:later.length};
   state.fcPool=[...due,...fresh,...later]; // ordered full list — drives counters and the browser
@@ -627,7 +635,7 @@ const NAV_VIEWS=[
   {id:'timetable',label:'Timetable',icon:`<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><rect x="3" y="4.5" width="14" height="12.5" rx="2.4" stroke="currentColor" stroke-width="1.7"/><path d="M3 8h14M7 3v3M13 3v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="m7.5 12 1.8 1.8 3.4-3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`},
   {id:'flashcards',label:'Flashcards',icon:`<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><rect x="5" y="5.5" width="12" height="9" rx="2.2" stroke="currentColor" stroke-width="1.7"/><path d="M3.4 8v6a2 2 0 0 0 2 2h7.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" opacity=".45"/></svg>`},
   {id:'read',label:'Read',icon:`<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M10 5.5C8.4 4.4 6.2 4 3.5 4v11.5c2.7 0 4.9.4 6.5 1.5 1.6-1.1 3.8-1.5 6.5-1.5V4c-2.7 0-4.9.4-6.5 1.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 5.5V17" stroke="currentColor" stroke-width="1.7"/></svg>`},
-  {id:'progress',label:'Progress',icon:`<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M4 16V9M10 16V4M16 16v-4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`},
+  // Progress tab removed (Dec 2026): the deck now follows the project, so there's nothing to tick.
 ];
 
 function renderMobileNav(){
@@ -694,14 +702,14 @@ function renderTopbar(){
 }
 
 function renderModulePills(){
-  const pills=['ALL',...MODULES.map(m=>m.id)];
-  return `<div role="group" aria-label="Filter flashcards by module" style="display:flex;gap:6px;flex-wrap:wrap">
+  const pills=DECKS.map(d=>d.id);
+  return `<div role="group" aria-label="Filter flashcards" style="display:flex;gap:6px;flex-wrap:wrap">
     ${pills.map(p=>{
-      const mod=MODULES.find(m=>m.id===p);
-      const color=mod?mod.color:PALETTE.slate;
-      const label=p==='ALL'?'All':p;
+      const dk=DECKS.find(d=>d.id===p);
+      const color=dk.color;
+      const label=dk.label;
       const active=state.module===p;
-      return `<div class="pill${active?' pill-active':''}" role="button" tabindex="0" aria-pressed="${active}" aria-label="${p==='ALL'?'Show all modules':'Filter by '+p}" style="color:${color};background:${active?color+'18':'transparent'}" onclick="setModule('${p}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setModule('${p}')}">${label}</div>`;
+      return `<div class="pill${active?' pill-active':''}" role="button" tabindex="0" aria-pressed="${active}" aria-label="Show ${label}" style="color:${color};background:${active?color+'18':'transparent'}" onclick="setModule('${p}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setModule('${p}')}">${label}</div>`;
     }).join('')}
   </div>`;
 }
@@ -734,7 +742,7 @@ function renderWelcome(){
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:8px">
       <button class="btn btn-primary" onclick="go('flashcards')">Start flashcards</button>
-      <button class="btn btn-ghost" onclick="go('progress')">Choose your topics</button>
+      <button class="btn btn-ghost" onclick="go('read')">Read the notes</button>
     </div>
     <div style="font-size:12px;color:var(--t3);margin-top:14px">${CARDS.filter(c=>examActive(c.module)).length} CS1 flashcards ready · ${daysToExam()} days to your exam</div>
   </div>`;
@@ -1144,15 +1152,14 @@ function renderFlashcards(){
   // exam/pool has no cards at all, or every due + new card is done and only
   // future-scheduled cards remain (all caught up for today).
   if(cards.length===0){
-    const eligible=CARDS.filter(c=>inPool(c)&&(state.module==='ALL'||examOf(c.module)===state.module));
+    const eligible=CARDS.filter(c=>inPool(c)&&deckMatch(c,state.module));
     if(eligible.length===0){
       return `<div class="card" style="text-align:center;padding:60px 40px">
         <div style="font-size:32px;margin-bottom:12px">🃏</div>
         <div style="font-size:16px;font-weight:600;margin-bottom:8px">No cards in this selection</div>
-        <div class="text-sm text-secondary mb-16">Tick some topics in Progress, or choose a different exam.</div>
+        <div class="text-sm text-secondary mb-16">Try the other deck, or check back after your next session.</div>
         <div class="flex gap-8" style="justify-content:center;flex-wrap:wrap">
-          <button class="btn btn-ghost" onclick="exitFC()">Change exam</button>
-          <button class="btn btn-primary" onclick="go('progress')">Manage study pool</button>
+          <button class="btn btn-primary" onclick="exitFC()">Change deck</button>
         </div>
       </div>`;
     }
@@ -1182,7 +1189,7 @@ function renderFlashcards(){
     <span title="Cards you've studied before that are due for review"><strong style="color:var(--t1)">${cts.due}</strong> reviews due</span>
     <span style="color:${PALETTE.mute}">·</span>
     <span title="Cards you haven't seen yet"><strong style="color:var(--t1)">${cts.fresh}</strong> new</span>
-    ${state.module!=='ALL'?`<span style="color:${PALETTE.mute}">·</span><span style="font-size:11px;opacity:.8">${state.module} only</span>`:''}
+    ${state.module!=='ALL'?`<span style="color:${PALETTE.mute}">·</span><span style="font-size:11px;opacity:.8">${deckLabel(state.module)} only</span>`:''}
     <span style="margin-left:auto;display:flex;align-items:center;gap:6px" title="Cards per session before the review round — changing keeps your place">
       <span style="font-size:11px;opacity:.85">Session</span>
       <button class="btn btn-ghost btn-sm" style="padding:2px 8px" onclick="adjustSessionSize(-5)" aria-label="Fewer cards per session"${fcSessionCap()<=1?' disabled title="Minimum 1 card per session"':''}>−</button>
@@ -1237,7 +1244,7 @@ function renderCaughtUp(){
   const later=(state.fcCounts&&state.fcCounts.later)||0;
   return `<div class="card" style="text-align:center;padding:56px 40px;max-width:500px;margin:0 auto">
     <div style="font-size:40px;margin-bottom:16px">🎯</div>
-    <div style="font-size:20px;font-weight:700;margin-bottom:8px">All caught up${state.module!=='ALL'?' in '+state.module:''}</div>
+    <div style="font-size:20px;font-weight:700;margin-bottom:8px">All caught up${state.module!=='ALL'?' in '+deckLabel(state.module):''}</div>
     <div class="text-sm text-secondary mb-8">No cards are due right now and you've seen all the new ones in this selection.</div>
     ${later>0?`<div class="text-sm mb-24" style="color:${PALETTE.teal};font-weight:600">${later} card${later!==1?'s':''} scheduled for later — spaced repetition is doing its job.</div>`:'<div class="mb-16"></div>'}
     <div class="flex gap-12" style="justify-content:center;flex-wrap:wrap">
@@ -1283,7 +1290,7 @@ function renderFCComplete(total){
 // Per-exam due / new / total counts for the pooled cards, so the picker can show
 // what's waiting before you commit to a session.
 function examCardStats(examId){
-  const cs=CARDS.filter(c=>inPool(c)&&(examId==='ALL'||examOf(c.module)===examId));
+  const cs=CARDS.filter(c=>inPool(c)&&deckMatch(c,examId));
   let due=0,fresh=0;
   for(const c of cs){
     const m=mastery[cardKey(c)];
@@ -1297,24 +1304,24 @@ function examCardStats(examId){
 // size, then start. Also the doorway to the card browser. Shown whenever no
 // session is running, so switching tabs and coming back lands here (never mid-deck).
 function renderFCStart(){
-  const pills=['ALL',...MODULES.map(m=>m.id)];
+  const pills=DECKS.map(d=>d.id);
   const cur=examCardStats(state.module);
   const startable=cur.due+cur.fresh>0;
   return `
   <div class="fc-start">
     <div class="card mb-16">
       <div style="font-size:15px;font-weight:700;margin-bottom:4px">What do you want to study?</div>
-      <div class="text-sm text-secondary mb-16">Pick an exam — sessions lead with your due reviews, then bring in new cards.</div>
+      <div class="text-sm text-secondary mb-16">Cards come from our sessions, the next topic on your timetable, and your weak spots. Due reviews come first.</div>
       <div class="fc-exam-grid">
         ${pills.map(p=>{
-          const mod=MODULES.find(m=>m.id===p);
-          const color=mod?mod.color:PALETTE.slate;
-          const label=p==='ALL'?'All exams':p;
+          const dk=DECKS.find(d=>d.id===p);
+          const color=dk.color;
+          const label=dk.label;
           const st=examCardStats(p);
           const active=state.module===p;
           return `<button class="fc-exam${active?' fc-exam-active':''}" style="--ec:${color}" aria-pressed="${active}" onclick="setModule('${p}')">
             <div class="fc-exam-name">${label}</div>
-            <div class="fc-exam-sub">${mod?mod.name:'CM1 · CS1 · CB1 together'}</div>
+            <div class="fc-exam-sub">${dk.sub}</div>
             <div class="fc-exam-counts">
               <span class="fc-chip-due" title="Reviews due">${st.due} due</span>
               <span class="fc-chip-new" title="New cards">${st.fresh} new</span>
@@ -1327,7 +1334,7 @@ function renderFCStart(){
     <div class="card mb-16">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
         <div>
-          <div style="font-size:14px;font-weight:600">${state.module==='ALL'?'All exams':state.module} · this session</div>
+          <div style="font-size:14px;font-weight:600">${deckLabel(state.module)} · this session</div>
           <div class="text-sm text-secondary">${cur.due} review${cur.due!==1?'s':''} due · ${cur.fresh} new card${cur.fresh!==1?'s':''} available</div>
         </div>
         <div style="display:flex;align-items:center;gap:6px" title="How many cards before the difficult-card review round">
@@ -1343,7 +1350,7 @@ function renderFCStart(){
         <button class="btn btn-ghost" onclick="openCardBrowser()">Browse cards →</button>
       </div>
       ${!startable&&cur.total>0?`<div class="text-sm mb-8" style="color:${PALETTE.teal};font-weight:600;margin-top:12px;text-align:center">🎯 Nothing due right now — great time to browse or tick new topics.</div>`:''}
-      ${cur.total===0?`<div class="text-sm text-secondary" style="margin-top:12px;text-align:center">No cards in this selection yet — <a href="#" onclick="go('progress');return false" style="color:${PALETTE.blue};font-weight:600">tick some topics in Progress</a>.</div>`:''}
+      ${cur.total===0?`<div class="text-sm text-secondary" style="margin-top:12px;text-align:center">No cards here yet. They'll appear after your next session.</div>`:''}
     </div>
 
     <div class="card">
@@ -1366,7 +1373,7 @@ function renderFCStart(){
 // (last rated Again/Hard), or solid & scheduled out (last rated Good/Easy, "won't
 // be asked for a while"). Filterable, respects the current exam + study pool.
 function renderCardBrowser(){
-  const cards=CARDS.filter(c=>inPool(c)&&(state.module==='ALL'||examOf(c.module)===state.module));
+  const cards=CARDS.filter(c=>inPool(c)&&deckMatch(c,state.module));
   const buckets={new:[],due:[],learning:[],solid:[]};
   cards.forEach(c=>buckets[cardStatus(c)].push(c));
   const meta={
@@ -1432,7 +1439,7 @@ function renderCardBrowser(){
   return `
   <div class="flex items-center justify-between mb-16" style="gap:10px;flex-wrap:wrap">
     <button class="btn btn-ghost btn-sm" onclick="closeCardBrowser()">← Back</button>
-    <div class="text-sm text-secondary">${state.module==='ALL'?'All exams':state.module} · ${cards.length} card${cards.length!==1?'s':''} in your pool</div>
+    <div class="text-sm text-secondary">${deckLabel(state.module)} · ${cards.length} card${cards.length!==1?'s':''} in your pool</div>
   </div>
   <div class="cb-search-wrap">
     <span class="cb-search-icon" aria-hidden="true">⌕</span>
@@ -1858,7 +1865,7 @@ window.toggleChip=function(dayIndex,chipIndex,val){
 window.startFromChip=function(modId,type){
   // A plain "Review" chip carries no module — start an all-exams session, which
   // review-first pacing leads with your due cards (exactly what "review" means).
-  state.module = modId ? (examOf(modId)||'ALL') : 'ALL';
+  state.module = 'ALL';
   startFC();
 };
 
@@ -2135,7 +2142,7 @@ function renderDangerZone() {
   <div class="card mb-16">
     <div class="flex items-center justify-between mb-12">
       <div style="font-size:14px;font-weight:600;color:${PALETTE.red}">⚠ Weak areas — focus here${weakest.length>1?' ('+weakest.length+')':''}</div>
-      <button class="btn btn-ghost btn-sm" onclick="go('progress')">All progress →</button>
+
     </div>
     ${weakest.map(s => `
       <div class="danger-row" onclick="drillSubTopic('${s.id}')" style="cursor:pointer" title="Drill this topic">
@@ -2166,7 +2173,7 @@ window.drillSubTopic = function(subId) {
     showToast(`No flashcards for this topic yet`);
     return;
   }
-  state.module = modId;
+  state.module = 'ALL';
   state.drillSub = subId; // buildDecks reads this to filter
   startFC();               // starts a session; buildDecks() picks up drillSub
   showToast(`Drilling: ${subId.replace(/-/g,' ')} (${state.fcDeck.length} card${state.fcDeck.length!==1?'s':''})`);

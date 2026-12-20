@@ -392,3 +392,6 @@ button,.pill,.mobile-nav-item,.fc-card,.plan-chip,.plan-add-btn,.topic-row,.rati
 
 .mt-16{margin-top:16px}
 .grid-2>*{min-width:0}
+/* "Explained another way" sections, added when a topic needs a simpler take */
+.rd-another{background:var(--tint-teal);border-color:#2E9C8E}
+.rd-another-tag{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:#2E9C8E;border-radius:6px;padding:2px 8px;margin-bottom:6px;font-family:'Hanken Grotesk',sans-serif}
