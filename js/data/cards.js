@@ -1256,6 +1256,10 @@ const WEAKSPOT_CARDS = [
   {module:'CS1A',sub:'data-pca',color:'#2E9C8E',topic:'WeakSpot: PCA',q:'How do you name (interpret) a principal component from its loadings?',a:'Give the name and the reason: "PC1 has large loadings on X and Y and small loadings on the rest, so it represents ___". Listing the variables alone isn\'t enough.'},
   {module:'CS1A',sub:'data-pca',color:'#2E9C8E',topic:'WeakSpot: PCA',q:'mtcars PC1 loadings: mpg −0.51, hp 0.47, wt 0.50, disp 0.52. How do you interpret PC1?',a:'Look at the signs, not just the sizes. PC1 contrasts size and power (hp, wt, disp) against mpg: a "size and power" score. High PC1 = big, heavy, powerful cars with low mpg.'},
   {module:'CS1A',sub:'data-pca',color:'#2E9C8E',topic:'WeakSpot: PCA',q:'Why scale the data before PCA when variables are in different units?',a:'Unscaled, the variable with the largest variance dominates PC1 just because of its units. In mtcars, unscaled disp alone explains about 93% on PC1. Use prcomp(df, scale. = TRUE).'},
+  // Topic 1 checkpoint (23 Dec 2026, 28/30)
+  {module:'CS1B',sub:'data-explore',color:'#2E9C8E',topic:'WeakSpot: EDA in R',q:'"Plot mpg against wt." Which variable goes on which axis, and what is the R code?',a:'"y against x": mpg (y) on the vertical axis, wt (x) on the horizontal. x comes first in R: plot(mtcars\\$wt, mtcars\\$mpg). Note mtcars wt is in 1000 lbs, not kg.'},
+  {module:'CS1A',sub:'data-aims',color:'#2E9C8E',topic:'WeakSpot: Data analysis',q:'An insurer wants to use bought-in credit scores in a motor pricing model. What concerns should you raise?',a:'Beyond data quality and fitness for purpose: privacy, consent and GDPR; fairness, since a credit score can act as a proxy for protected characteristics; and regulatory and reputational risk.'},
+  {module:'CS1A',sub:'data-corr',color:'#2E9C8E',topic:'WeakSpot: Correlation',q:'You\'re asked to calculate Pearson\'s r by hand. What must your working show?',a:'Sxx, Syy and Sxy first (e.g. 60, 60 and 30), then r = 30 ÷ √(60 × 60) = 0.5. A bare r = 0.5 loses the method marks.'},
 ];
 
 const CARDS = [...CARDS_BASE, ...EXTRA_CARDS, ...WEAKSPOT_CARDS];
