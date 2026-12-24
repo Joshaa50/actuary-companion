@@ -538,6 +538,19 @@ function buildDecks(){
     state.fcCounts={due:deck.length,fresh:0,later:0};state.fcPool=deck;state.fcDeck=deck;
     return;
   }
+  // Mixed check: interleave check and weak-spot questions round-robin across studied topics.
+  if(state.mixed){
+    state.mixed=false;
+    const bySub={};
+    for(const c of shuffle(CARDS.filter(c=>inPool(c)&&(/^Check:/.test(c.topic||'')||isWeakCard(c))))){
+      const k=c.sub.replace(/^cs1b-/,'');(bySub[k]||(bySub[k]=[])).push(c);
+    }
+    const lists=Object.values(bySub).map(l=>l.sort((a,b)=>(cardIsDue(b)-cardIsDue(a))));
+    const deck=[];
+    for(let i=0;deck.length<6&&lists.some(l=>l.length);i++){const l=lists[i%lists.length];if(l.length)deck.push(l.shift());}
+    state.fcCounts={due:deck.length,fresh:0,later:0};state.fcPool=deck;state.fcDeck=deck;
+    return;
+  }
   let cards=CARDS;
   if(state.drillSub){cards=cards.filter(c=>c.sub===state.drillSub);state.drillSub=null;}
   else if(state.module!=='ALL') cards=cards.filter(c=>deckMatch(c,state.module));
@@ -1020,6 +1033,7 @@ function renderTopicMap(){
     ${weakDue?`<button class="btn btn-primary tm-warm" onclick="startWarmup()">⚡ 5-card weak-spot warm-up</button>`:''}
   </div>`;
 }
+window.startMixed=function(){state.mixed=true;startFC();};
 window.startWarmup=function(){state.warmup=true;state.view='flashcards';state.fcDeck=null;startFC();};
 
 function statCard(value,label,sub){

@@ -23,6 +23,11 @@ const READINGS = [
 - **Privacy** and **consent**
 - **Regulation** (GDPR)
 - **Fairness**: a credit score can stand in for a protected characteristic`},
+      {h:'Worked example: spot the aim', steps:[
+        String.raw`"Average claim last year was £2,100." Clue: it **summarises** what happened → **descriptive**.`,
+        String.raw`"Has claim frequency **genuinely** risen?" Clue: is it **real**, not just chance? → **inferential**.`,
+        String.raw`"How many claims next winter?" Clue: **the future** → **predictive**.`,
+      ], fig:'aims'},
       {h:'The stages loop', fig:'stages', body:String.raw`- **Cleaning** takes the most time.
 - **Communicate** comes before **monitor**.
 - It's a loop: you go back when you need to.`},
@@ -57,6 +62,12 @@ const READINGS = [
       {h:'"y against x"', fig:'axes', body:String.raw`The **first** variable goes **up the side**.
 - R takes **x first**: «plot(mtcars\$wt, mtcars\$mpg)»
 - Labels go inside: «plot(x, y, main = "…", xlab = "…", ylab = "…")»`},
+      {h:'Worked example: read summary()', steps:[
+        String.raw`«summary(mtcars\$hp)» prints: Min 52, 1st Qu. 96.5, Median 123, Mean 146.7, 3rd Qu. 180, Max 335`,
+        String.raw`Mean 146.7 > median 123 → **right skew**.`,
+        String.raw`IQR = 180 − 96.5 = **83.5**. Fence = 180 + 1.5 × 83.5 = **305.25**.`,
+        String.raw`Max 335 is past 305 → **outlier** (the Maserati). «boxplot(mtcars\$hp)» shows it as a dot.`,
+      ], fig:'boxplot'},
       {h:'Your R toolkit', body:String.raw`- «str(df)»: column names and types (use after read.csv)
 - «summary(x)»: min, quartiles, median, mean, max
 - «df\$cyl <- as.factor(df\$cyl)»: make a category
@@ -151,6 +162,87 @@ const READINGS = [
       {q:'Eigenvalues 2.6, 0.9, 0.3, 0.2. What proportion does PC1 explain?', a:'2.6 ÷ 4.0 = 0.650, so 65%.'},
       {q:'Why scale before PCA?', a:'Otherwise the variable with the biggest variance dominates PC1 just because of its units.'},
       {q:'Suppose PC2 loads heavily on qsec (+) and hp (−). How might you name it?', a:'Something like "slow and low-powered vs quick": high PC2 = long quarter-mile time, low hp. Give the name and the signs that justify it.'},
+    ],
+  },
+  {
+    code:'2.1.1', sub:'rv-dist', mins:5, paper:'CS1A',
+    title:'Discrete distributions',
+    intro:'Counts: 0, 1, 2, 3… Pick the distribution from what is being counted.',
+    sections:[
+      {h:'Which one when', fig:'discrete', body:String.raw`Ask: **what am I counting?**
+- successes in a fixed number of tries → **binomial**
+- events in a period (claims a month) → **Poisson**
+- tries until the first success → **geometric**`},
+      {h:'Mean and variance', body:String.raw`- Binomial(n, p): mean **np**, variance **np(1 − p)**
+- Poisson(λ): mean **λ**, variance **λ** (the same)
+- Geometric(p): mean **1 ÷ p**
+- Variance bigger than the mean? Try **negative binomial**.`},
+      {h:'Worked example: binomial', steps:[
+        String.raw`10 policies, each claims with p = 0.2. Find P(exactly 2 claims).`,
+        String.raw`P(X = 2) = (10 choose 2) × 0.2² × 0.8⁸`,
+        String.raw`= 45 × 0.04 × 0.1678 = **0.302**`,
+        String.raw`In R: «dbinom(2, 10, 0.2)» gives **0.302**. d = exactly this value.`,
+      ]},
+      {h:'Worked example: Poisson', steps:[
+        String.raw`Claims arrive at λ = 3 a month. Find P(at most 1 claim).`,
+        String.raw`P(X = 0) = e⁻³ = **0.0498**`,
+        String.raw`P(X = 1) = e⁻³ × 3 = **0.1494**`,
+        String.raw`P(X ≤ 1) = 0.0498 + 0.1494 = **0.199**`,
+        String.raw`In R: «ppois(1, 3)» gives **0.199**. p = up to and including.`,
+      ]},
+      {h:'The R pattern', body:String.raw`Letter + name. Same pattern for every distribution.
+- «dbinom(x, n, p)»: P(X = x)
+- «pbinom(x, n, p)»: P(X ≤ x)
+- «dpois(x, λ)», «ppois(x, λ)»
+- P(X ≥ 3) = 1 − P(X ≤ 2): «1 - ppois(2, λ)»`},
+    ],
+    trap:'Geometric in the Tables counts TRIES (1, 2, 3…). R\'s dgeom counts FAILURES first (0, 1, 2…). Check which one the question means.',
+    check:[
+      {q:'Number of claims from a portfolio in one year. Which distribution?', a:'Poisson: a count of events in a fixed period.'},
+      {q:'X ~ Binomial(20, 0.1). Mean and variance?', a:'Mean = 20 × 0.1 = 2. Variance = 2 × 0.9 = 1.8.'},
+      {q:'X ~ Poisson(2). P(X = 0)?', a:'e⁻² = 0.135. In R: «dpois(0, 2)».'},
+    ],
+  },
+  {
+    code:'2.1.2–2.1.3', sub:'rv-dist', mins:6, paper:'CS1A + B',
+    title:'Continuous distributions (and d p q r in R)',
+    intro:'Amounts and times: claim sizes, waiting times. Areas under a curve give probabilities.',
+    sections:[
+      {h:'Three shapes to know', fig:'continuous', body:String.raw`- **Normal**: symmetric, bell-shaped
+- **Exponential**: waiting time until the next event
+- **Lognormal, Pareto** (and Weibull): long right tail, so good for **big claims**`},
+      {h:'Exponential: waiting times', body:String.raw`T ~ Exp(λ): λ events per unit time.
+- Mean wait = **1 ÷ λ**
+- P(T > t) = **e^(−λt)**
+- **Memoryless**: having waited already doesn't change the wait still to come.
+- Gamma(α, λ) = the wait for α events.`},
+      {h:'d, p, q, r in R', fig:'dpqr', body:String.raw`Put a letter in front of the name:
+- **p** = area to the left: P(X ≤ x)
+- **q** = the opposite: the x for a given area
+- **d** = height of the curve
+- **r** = random values (simulation)`},
+      {h:'Worked example: exponential', steps:[
+        String.raw`Claims arrive at λ = 0.5 an hour. Find P(wait more than 3 hours).`,
+        String.raw`P(T > 3) = e^(−0.5 × 3) = e^(−1.5) = **0.223**`,
+        String.raw`In R: «1 - pexp(3, 0.5)» = **0.223**`,
+        String.raw`Same thing: «pexp(3, 0.5, lower.tail = FALSE)»`,
+      ]},
+      {h:'Worked example: normal', steps:[
+        String.raw`Claims X ~ N(500, 100²). Find P(X > 650).`,
+        String.raw`z = (650 − 500) ÷ 100 = **1.5**`,
+        String.raw`P(Z > 1.5) = 1 − 0.93319 = **0.0668**`,
+        String.raw`In R: «pnorm(650, 500, 100, lower.tail = FALSE)» = **0.0668**`,
+        String.raw`95th percentile: «qnorm(0.95, 500, 100)» = 500 + 1.645 × 100 = **664.5**`,
+      ]},
+      {h:'R gotchas', body:String.raw`- «pnorm» takes the **standard deviation**, not the variance
+- Gamma: «pgamma(x, shape = α, rate = λ)». Name the arguments.
+- Lognormal: «plnorm(x, μ, σ)» uses μ and σ of **log X**`},
+    ],
+    trap:'N(500, 100²) means variance 10,000. R wants the sd: 100, not 10000.',
+    check:[
+      {q:'T ~ Exp(0.2). What is the mean waiting time?', a:'1 ÷ 0.2 = 5.'},
+      {q:'What does «qnorm(0.975)» give, and why?', a:'1.96. q turns an area into an x: 97.5% of the standard normal lies below 1.96.'},
+      {q:'Which distributions suit large claim sizes, and why?', a:'Pareto, lognormal or Weibull: they have long right tails, so very large values are possible.'},
     ],
   },
 ];

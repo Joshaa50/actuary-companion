@@ -46,6 +46,7 @@ function upcomingReadings(limit=6){
   for(const d of TIMETABLE){
     if(d.date<t)continue;
     for(const it of d.items){
+      if(ttCovered(it))continue; // already done in a chat session: listed under Earlier
       const r=readingFor(it.code);
       if(r&&!seen.has(r.code)){seen.add(r.code);out.push({r,date:d.date});}
     }
@@ -160,7 +161,9 @@ function renderRead(){
       <span class="rd-row-state">${readDone[r.code]?'✓':'→'}</span>
     </button>`;
   return `<div class="rd-wrap">
-    <p class="rd-lead">Short notes for your next sessions. Each one takes a few minutes and ends with three quick questions.</p>
+    <p class="rd-lead">Short notes, one idea per page with a picture. Each ends with three quick questions.</p>
+    <button class="btn btn-primary rd-big rd-mixed" onclick="startMixed()">🔀 Mixed check: 6 questions across your topics</button>
+    <div class="rd-hint" style="margin:-4px 0 14px">Mixing topics makes you pick the right method, like in the exam.</div>
     <h2 class="rd-h">Up next</h2>
     ${up.length?up.map(x=>row(x.r,x.date)).join(''):'<div class="text-secondary">No notes for the coming sessions yet.</div>'}
     ${soon.length?`<h2 class="rd-h">Notes coming soon</h2>
@@ -278,9 +281,10 @@ window.readMark=function(got){state.readGot=(state.readGot||0)+(got?1:0);state.r
 function speakable(html){
   const d=document.createElement('div');d.innerHTML=html;
   d.querySelectorAll('svg,.fig-wrap,button').forEach(e=>e.remove());
-  return d.textContent.replace(/÷/g,' divided by ').replace(/×/g,' times ').replace(/√/g,' root ').replace(/−/g,' minus ')
+  const sup={'⁰':'0','¹':'1','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9'};
+  return d.textContent.replace(/⁻([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g,(m,x)=>' to the minus '+[...x].map(c=>sup[c]||'2').join('')).replace(/([⁰¹³⁴⁵⁶⁷⁸⁹])/g,(m,x)=>' to the power '+sup[x]).replace(/\^/g,' to the ').replace(/÷/g,' divided by ').replace(/×/g,' times ').replace(/√/g,' root ').replace(/−/g,' minus ')
     .replace(/≈/g,' about ').replace(/²/g,' squared ').replace(/H₀/g,'H nought').replace(/H₁/g,'H one').replace(/ρ/g,'rho')
-    .replace(/Σ/g,'sum of ').replace(/→/g,', so ').replace(/\s+/g,' ').trim();
+    .replace(/Σ/g,'sum of ').replace(/•/g,'. ').replace(/→/g,', so ').replace(/\s+/g,' ').trim();
 }
 function stopSpeech(){try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}}
 window.readAloud=function(){

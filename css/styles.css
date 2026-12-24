@@ -502,3 +502,6 @@ html[data-tsize="l"] .fc-a{font-size:19.5px}
 html[data-tsize="s"] .fc-q{font-size:18px}
 html[data-tsize="s"] .fc-a{font-size:15.5px}
 html[data-tbg="cream"] .fc-card,html[data-tbg="cream"] .flashcard{background:#FBF5E6;color:#1F2430}
+.rd-mixed{width:100%;margin-bottom:10px}
+.fg-teal-fill{fill:#2E9C8E}.fg-amber-fill{fill:#E5A93B}.fg-blue-stroke{stroke:#3D6FD1;stroke-width:2}
+.rd-article{touch-action:pan-y;overscroll-behavior-x:contain}html,body{overscroll-behavior-x:none}

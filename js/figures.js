@@ -184,6 +184,49 @@ const FIG = (()=>{
       b+=t(80,140,'disp swamps PC1','fg-xs fg-red')+t(240,140,'fair contest','fg-xs fg-blue');
       return svg(148,b,'Unscaled, disp has by far the biggest variance and dominates PC1. Scaled, every variable has variance 1');
     },
+
+    // 2.1.1 — three discrete shapes and their clue words
+    discrete:()=>{
+      const binom=(n,p)=>{const f=[1];for(let k=1;k<=n;k++)f[k]=f[k-1]*k;return Array.from({length:n+1},(_,k)=>f[n]/(f[k]*f[n-k])*p**k*(1-p)**(n-k));};
+      const pois=l=>Array.from({length:9},(_,k)=>{let f=1;for(let i=2;i<=k;i++)f*=i;return Math.exp(-l)*l**k/f;});
+      const geom=p=>Array.from({length:8},(_,k)=>p*(1-p)**k);
+      const sets=[['Binomial',binom(8,0.3),'successes in n tries','fg-blue'],['Poisson',pois(2.5),'count in a period','fg-teal'],['Geometric',geom(0.35),'tries to 1st success','fg-amber']];
+      let b='';
+      sets.forEach(([n,ps,clue,c],i)=>{const x=8+i*104,mx=Math.max(...ps),bw=78/ps.length;
+        b+=`<rect x="${x}" y="6" width="96" height="140" rx="10" class="fg-card"/>`;
+        ps.forEach((v,k)=>{const h=v/mx*56;b+=`<rect x="${x+9+k*bw}" y="${76-h}" width="${bw-2}" height="${h}" class="${c==='fg-blue'?'fg-blue-fill':c==='fg-teal'?'fg-teal-fill':'fg-amber-fill'}"/>`;});
+        b+=line(x+8,77,x+88,77,'fg-axis')+t(x+48,98,n,'fg-th');
+        const w=clue.split(' ');const mid=Math.ceil(w.length/2);b+=t(x+48,116,w.slice(0,mid).join(' '),'fg-xs')+t(x+48,130,w.slice(mid).join(' '),'fg-xs');});
+      return svg(152,b,'Binomial counts successes in n tries, Poisson counts events in a period, geometric counts tries until the first success');
+    },
+
+    // 2.1.2 — continuous shapes: symmetric, waiting time, heavy tail
+    continuous:()=>{
+      const curve=(f,x0,w,h,c)=>{let d='';for(let i=0;i<=40;i++){const u=i/40,y=f(u);d+=(i?'L':'M')+(x0+8+u*80).toFixed(1)+' '+(78-y*h).toFixed(1);}return `<path d="${d}" class="${c}" fill="none" stroke-width="2.5"/>`;};
+      const norm=u=>Math.exp(-(((u-0.5)*6)**2)/2);
+      const expo=u=>Math.exp(-u*4);
+      const heavy=u=>{const x=u*6+0.05;return Math.exp(-((Math.log(x)-0.2)**2)/(2*0.8**2))/x/1.5;};
+      const sets=[['Normal',norm,'symmetric','fg-blue-stroke'],['Exponential',expo,'waiting time','fg-teal-stroke'],['Lognormal, Pareto',heavy,'big claims','fg-red-stroke']];
+      let b='';
+      sets.forEach(([n,f,clue,c],i)=>{const x=8+i*104;
+        b+=`<rect x="${x}" y="6" width="96" height="140" rx="10" class="fg-card"/>`+curve(f,x,96,58,c)+line(x+8,79,x+88,79,'fg-axis');
+        const nw=n.split(', ');b+=t(x+48,100,nw[0]+(nw[1]?',':''),'fg-th')+(nw[1]?t(x+48,116,nw[1],'fg-th'):'');
+        b+=t(x+48,nw[1]?134:120,clue,'fg-xs');});
+      return svg(152,b,'Normal is symmetric, exponential models waiting times, lognormal and Pareto have long right tails for large claims');
+    },
+
+    // 2.1.3 — what d, p, q and r do in R
+    dpqr:()=>{
+      const x0=20,w=280,base=110,f=u=>Math.exp(-(((u-0.45)*5)**2)/2);
+      const X=u=>x0+u*w,Y=u=>base-f(u)*80;let d='',a=`M${X(0)} ${base}`;
+      for(let i=0;i<=60;i++){const u=i/60;d+=(i?'L':'M')+X(u).toFixed(1)+' '+Y(u).toFixed(1);if(u<=0.62)a+=` L${X(u).toFixed(1)} ${Y(u).toFixed(1)}`;}
+      a+=` L${X(0.62)} ${base} Z`;
+      let b=`<path d="${a}" class="fg-blue-bg"/><path d="${d}" class="fg-curve"/>`+line(x0,base,x0+w,base,'fg-axis');
+      b+=line(X(0.62),base,X(0.62),Y(0.62),'fg-red-stroke')+`<circle cx="${X(0.62)}" cy="${Y(0.62)}" r="4" class="fg-red-dot"/>`;
+      b+=t(X(0.36),base-14,'p = area to the left','fg-s fg-strong fg-blue')+t(X(0.62),base+16,'q = this x','fg-s fg-strong');
+      b+=t(X(0.62)+8,Y(0.62)-6,'d = height','fg-s fg-red','start');
+      return svg(136,b,'In R, d gives the height, p the area to the left, q the x value for an area, and r random values');
+    },
   };
   return {render:name=>figs[name]?`<figure class="fig-wrap">${figs[name]()}</figure>`:'' ,has:name=>!!figs[name]};
 })();
