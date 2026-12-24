@@ -997,7 +997,7 @@ function renderModuleMastery(){
 }
 
 // ---------- Topic map: one tile per session, coloured by how well you know it ----------
-const MAP_TITLES={'1.1':'Purpose of data analysis','1.2.1':'EDA in R','1.2.2':'Correlation','1.2.3':'PCA'};
+const MAP_TITLES={'1.1':'Purpose of data analysis','1.2.1':'EDA in R','1.2.2':'Correlation','1.2.3':'PCA','2.1.1':'Discrete distributions','2.1.2–2.1.3':'Continuous distributions'};
 function topicTile(code,isNext){
   const subs=codeToSubs(code);
   const cards=CARDS.filter(c=>subs.includes(c.sub)&&inPool(c));
