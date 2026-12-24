@@ -526,6 +526,18 @@ function newCardCap(){
 }
 
 function buildDecks(){
+  // Weak-spot warm-up: 5 weak cards, mixed topics, weakest/most overdue first.
+  if(state.warmup){
+    state.warmup=false;
+    const weak=CARDS.filter(c=>isWeakCard(c)&&inPool(c));
+    const score=c=>{const m=mastery[cardKey(c)];if(!m||!m.seen)return 0.5;return (m.good||0)/m.seen-(cardIsDue(c)?0.5:0);};
+    const ranked=shuffle(weak).sort((x,y)=>score(x)-score(y));
+    const deck=[],used={};
+    for(const c of ranked){if(deck.length>=5)break;if((used[c.sub]||0)<2){deck.push(c);used[c.sub]=(used[c.sub]||0)+1;}}
+    for(const c of ranked){if(deck.length>=5)break;if(!deck.includes(c))deck.push(c);}
+    state.fcCounts={due:deck.length,fresh:0,later:0};state.fcPool=deck;state.fcDeck=deck;
+    return;
+  }
   let cards=CARDS;
   if(state.drillSub){cards=cards.filter(c=>c.sub===state.drillSub);state.drillSub=null;}
   else if(state.module!=='ALL') cards=cards.filter(c=>deckMatch(c,state.module));
@@ -902,18 +914,16 @@ function renderHome(){
 
   return `
   ${renderTodaySession()}
+  ${renderTopicMap()}
   ${firstRun ? renderWelcome() : renderNudges()+renderOverdueAlerts()}
-  <div class="grid-4 mb-16">
-    ${statCard(dueCount,'Cards in pool','From ticked topics')}
-    ${statCard(overallMastPct+'%','Overall mastery','Based on card ratings')}
-    ${statCard(studyStats.streak,'Day streak','Keep it up!')}
-    ${statCard(examLapsed()?'Passed':daysToExamSigned()===0?'Today':daysToExam()+'d','To exam',formatExamDate(state.examDate))}
+  <div class="hs-strip mb-16">
+    <div><b>${examLapsed()?'—':daysToExamSigned()===0?'Today':daysToExam()}</b><span>days to CS1A</span></div>
+    <div><b>🔥 ${studyStats.streak}</b><span>day streak</span></div>
+    <div><b>${studyStats.todayCards}/${state.dailyGoal}</b><span>cards today</span></div>
   </div>
-  <div class="kb-hint" style="text-align:right;margin-top:-8px;margin-bottom:12px"><span class="kb-key">S</span> Start studying</div>
-  ${firstRun ? '' : renderReadiness()}
   ${firstRun ? '' : renderDangerZone()}
 
-  <div class="grid-2 mb-24">
+  <div class="mb-24">
     <div class="card">
       <div class="flex items-center justify-between mb-16">
         <div style="font-size:14px;font-weight:600">Study activity</div>
@@ -939,26 +949,6 @@ function renderHome(){
       </div>
     </div>
 
-    <div class="card">
-      <div class="flex items-center justify-between mb-16">
-        <div style="font-size:14px;font-weight:600">Study streak</div>
-        <div style="font-size:20px;font-weight:700;color:${PALETTE.gold}">🔥 ${studyStats.streak}</div>
-      </div>
-      <div class="streak-dots mb-12">
-        ${Array.from({length:Math.max(studyStats.streak,7)},(_,i)=>`<div class="streak-dot" style="background:${i<studyStats.streak?PALETTE.gold:'var(--border)'}"></div>`).join('')}
-      </div>
-      <div class="text-xs text-secondary">${studyStats.streak} day${studyStats.streak!==1?'s':''} in a row</div>
-      <div style="margin-top:20px">
-        <div class="flex items-center justify-between mb-8">
-          <div style="font-size:13px;font-weight:600">Total cards reviewed</div>
-          <div style="font-size:13px;font-weight:700">${totalReviewed}</div>
-        </div>
-        <div class="flex items-center justify-between">
-          <div style="font-size:13px;font-weight:600">Cards today</div>
-          <div style="font-size:13px;font-weight:700">${studyStats.todayCards}</div>
-        </div>
-      </div>
-    </div>
   </div>
   ${MODULES.length>1?renderModuleMastery():''}`;
 }
@@ -992,6 +982,45 @@ function renderModuleMastery(){
     </div>
 `;
 }
+
+// ---------- Topic map: one tile per session, coloured by how well you know it ----------
+const MAP_TITLES={'1.1':'Purpose of data analysis','1.2.1':'EDA in R','1.2.2':'Correlation','1.2.3':'PCA'};
+function topicTile(code,isNext){
+  const subs=codeToSubs(code);
+  const cards=CARDS.filter(c=>subs.includes(c.sub)&&inPool(c));
+  let seen=0,good=0;cards.forEach(c=>{const m=mastery[cardKey(c)];if(m){seen+=m.seen||0;good+=m.good||0;}});
+  const pct=seen?Math.round(good/seen*100):null;
+  const weak=cards.filter(c=>isWeakCard(c)).length;
+  const r=READINGS.find(x=>x.code===code);
+  const tt=TIMETABLE.flatMap(d=>d.items).find(i=>i.code===code);
+  const title=MAP_TITLES[code]||(r&&r.title)||(tt&&tt.title)||code;
+  const lvl=isNext?'next':pct===null?'new':pct>=80?'strong':pct>=60?'ok':'weak';
+  const label={next:'Up next',new:'Not tried yet',strong:'Strong',ok:'Getting there',weak:'Needs work'}[lvl];
+  const sub=subs[0];
+  return `<div class="tm-tile tm-${lvl}">
+    <div class="tm-code">${escHtml(code)}</div>
+    <div class="tm-title">${escHtml(title)}</div>
+    <div class="tm-meter" aria-hidden="true"><div style="width:${pct===null?0:pct}%"></div></div>
+    <div class="tm-meta">${label}${pct!==null?' · '+pct+'%':''}${weak?` · <span class="tm-wk">${weak} weak</span>`:''}</div>
+    <div class="tm-btns">
+      ${r?`<button class="tm-btn" onclick="openReading('${r.code}')" aria-label="Read ${escHtml(title)}">📖 Read</button>`:''}
+      ${cards.length?`<button class="tm-btn" onclick="drillSubTopic('${sub}')" aria-label="Practise ${escHtml(title)}">🃏 Cards</button>`:''}
+    </div>
+  </div>`;
+}
+function renderTopicMap(){
+  const next=(typeof nextSessionCodes==='function'?nextSessionCodes():[]).filter(c=>codeToSubs(c).length);
+  const weakDue=CARDS.filter(c=>isWeakCard(c)&&inPool(c)).length;
+  return `<div class="card mb-16">
+    <div class="flex items-center justify-between mb-12">
+      <div style="font-size:16px;font-weight:600">Your topic map</div>
+      <div class="tm-key"><i class="k-weak"></i>Needs work <i class="k-ok"></i>OK <i class="k-strong"></i>Strong</div>
+    </div>
+    <div class="tm-grid">${STUDIED_CODES.map(c=>topicTile(c,false)).join('')}${next.map(c=>topicTile(c,true)).join('')}</div>
+    ${weakDue?`<button class="btn btn-primary tm-warm" onclick="startWarmup()">⚡ 5-card weak-spot warm-up</button>`:''}
+  </div>`;
+}
+window.startWarmup=function(){state.warmup=true;state.view='flashcards';state.fcDeck=null;startFC();};
 
 function statCard(value,label,sub){
   return `<div class="stat-card">
@@ -1216,10 +1245,10 @@ function renderFlashcards(){
       ${sub?`<div class="fc-subtopic"><span style="font-weight:700;color:var(--t1)">${sub.num}</span> ${escHtml(sub.name)}</div>`:''}
     </div>
     ${!state.fcFlipped
-      ?`<div class="fc-q">${renderMd(card.q,!card.ai,'lines')}</div><div class="fc-flip-hint">Click to reveal answer</div>`
+      ?`<div class="fc-q">${renderMd(card.q,!card.ai,'lines')}</div><div class="fc-flip-hint">Tap to see the answer</div>`
       :`<span style="font-size:13px;font-weight:600;color:var(--t2);display:block;margin-bottom:12px">Answer</span>
         <div style="width:48px;height:3px;border-radius:2px;background:${card.color}55;margin:0 0 14px"></div>
-        <div class="fc-a">${renderMd(card.a,!card.ai,'bullets')}</div>`
+        <div class="fc-a">${renderMd(card.a,!card.ai,'bullets')}</div>${card.fig&&typeof FIG!=='undefined'?FIG.render(card.fig):''}`
     }
   </div>
 

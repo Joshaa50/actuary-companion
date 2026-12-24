@@ -1,6 +1,6 @@
 // Tabula service worker — network-first everywhere so updates deploy immediately;
 // cache is the offline fallback
-const CACHE = 'tabula-v17';
+const CACHE = 'tabula-v18';
 // Relative paths so precache works both at localhost root and the GitHub Pages
 // subpath (/actuary-companion/) — absolute "/…" paths 404 on the subpath
 const SHELL = [
@@ -14,6 +14,7 @@ const SHELL = [
   './js/data/readings.js',
   './js/data/timetable.js',
   './js/data/focus.js',
+  './js/figures.js',
   './js/reading.js',
   './manifest.json',
   './icons/icon-192.png',
