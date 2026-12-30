@@ -176,7 +176,14 @@ const READINGS = [
       {h:'Mean and variance', body:String.raw`- Binomial(n, p): mean **np**, variance **np(1 − p)**
 - Poisson(λ): mean **λ**, variance **λ** (the same)
 - Geometric(p): mean **1 ÷ p**
-- Variance bigger than the mean? Try **negative binomial**.`},
+- Negative binomial(k, p): tries to the **k-th** success, mean **k ÷ p**
+- Gamma(n) = (n − 1)! for whole numbers`},
+      {h:'Worked example: k-th success', steps:[
+        String.raw`Each call makes a sale with p = 0.2. Find P(3rd sale on the 10th call).`,
+        String.raw`The 10th call **must** be a sale. So pick the other **2** sales from the first **9** calls.`,
+        String.raw`P = (9 choose 2) × 0.2³ × 0.8⁷ = 36 × 0.008 × 0.2097 = **0.0604**`,
+        String.raw`Mean calls to the 3rd sale = 3 ÷ 0.2 = **15**. The Tables count failures: 12 failures + 3 sales = 15.`,
+      ]},
       {h:'Worked example: binomial', steps:[
         String.raw`10 policies, each claims with p = 0.2. Find P(exactly 2 claims).`,
         String.raw`P(X = 2) = (10 choose 2) × 0.2² × 0.8⁸`,
