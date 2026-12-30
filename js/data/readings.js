@@ -161,7 +161,7 @@ const READINGS = [
     check:[
       {q:'Eigenvalues 2.6, 0.9, 0.3, 0.2. What proportion does PC1 explain?', a:'2.6 ÷ 4.0 = 0.650, so 65%.'},
       {q:'Why scale before PCA?', a:'Otherwise the variable with the biggest variance dominates PC1 just because of its units.'},
-      {q:'Suppose PC2 loads heavily on qsec (+) and hp (−). How might you name it?', a:'Something like "slow and low-powered vs quick": high PC2 = long quarter-mile time, low hp. Give the name and the signs that justify it.'},
+      {q:'prcomp gives sdev = 2, 1, 1. Should you square-root or square these before finding proportions?', a:'Square them: eigenvalues 4, 1, 1. Total 6, so PC1 explains 4 ÷ 6 = 67%.'},
     ],
   },
   {

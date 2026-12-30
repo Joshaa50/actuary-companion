@@ -28,8 +28,9 @@ function isWeakCard(c){return /^WeakSpot/.test(c.topic||'');}
 function nextSessionCodes(){
   if(typeof TIMETABLE==='undefined')return [];
   const d=new Date();const t=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  // From the start, not just today: a session that slipped (not yet in
+  // STUDIED_CODES) stays "next" until it's done.
   for(const day of TIMETABLE){
-    if(day.date<t)continue;
     const codes=day.items.filter(it=>it.kind==='r'&&codeToSubs(it.code).length&&!STUDIED_CODES.includes(it.code.replace(/\s*\(R\)$/,''))).map(it=>it.code);
     if(codes.length)return codes;
   }

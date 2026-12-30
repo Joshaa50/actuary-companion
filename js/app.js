@@ -80,7 +80,7 @@ function themeIcon(t){return t==='dark'?'🌙':t==='light'?'☀️':'🌗';}
 // Only syllabus papers / cards for the exams you're sitting (see ACTIVE_EXAMS)
 const SYLLABUS_ACTIVE=SYLLABUS.filter(c=>examActive(c.code));
 // The deck follows the project (see focus.js): studied topics, the next session, weak spots.
-function inPool(c){return examActive(c.module)&&(isWeakCard(c)||FOCUS_SUBS.has(c.sub));}
+function inPool(c){return !c.skip&&examActive(c.module)&&(isWeakCard(c)||FOCUS_SUBS.has(c.sub));}
 // Deck filters on the Flashcards screen (state.module holds the chosen id).
 const DECKS=[
   {id:'ALL',label:'My topics',sub:'Sessions so far, the next one, and weak spots',color:'#2E9C8E'},

@@ -38,15 +38,20 @@ function ttCovered(it){return typeof DONE_CODES!=='undefined'&&DONE_CODES.includ
 function ttIsDone(it){return !!ttDone[it.id]||ttCovered(it);}
 // Next day that still has real work: skips days whose sessions were already
 // covered early in a chat session (only flashcard/buffer items left).
-function ttNextDay(){const t=todayIso();return (typeof TIMETABLE!=='undefined'?TIMETABLE:[]).find(d=>d.date>=t&&d.items.some(it=>it.kind!=='x'&&it.kind!=='f'&&!ttIsDone(it)))||null;}
+function ttNextDay(){
+  const T=typeof TIMETABLE!=='undefined'?TIMETABLE:[];const t=todayIso();
+  const open=d=>d.items.some(it=>it.kind!=='x'&&it.kind!=='f'&&!ttIsDone(it));
+  // A refresh session that slipped (in the past, not done) comes first, as catch-up.
+  return T.find(d=>d.date<t&&d.items.some(it=>it.kind==='r'&&codeToSubs(it.code).length&&!ttIsDone(it)))||T.find(d=>d.date>=t&&open(d))||null;
+}
 
 // Upcoming sessions with a reading, de-duplicated by code, soonest first.
 function upcomingReadings(limit=6){
   const t=todayIso(),seen=new Set(),out=[];
   for(const d of TIMETABLE){
-    if(d.date<t)continue;
+    const past=d.date<t; // past days only contribute sessions that slipped
     for(const it of d.items){
-      if(ttCovered(it))continue; // already done in a chat session: listed under Earlier
+      if(ttCovered(it)||(past&&ttIsDone(it)))continue; // done: listed under Earlier
       const r=readingFor(it.code);
       if(r&&!seen.has(r.code)){seen.add(r.code);out.push({r,date:d.date});}
     }
@@ -79,7 +84,7 @@ function renderTodaySession(){
   const items=day?day.items:[];
   return `<div class="card mb-16 tt-today">
     <div class="tt-today-head">
-      <div><div class="tt-eyebrow">${isToday?'Today\'s session':'Next session'}</div>
+      <div><div class="tt-eyebrow">${isToday?'Today\'s session':day&&day.date<todayIso()?'Catch up':'Next session'}</div>
       <div class="tt-today-date">${day?prettyDay(day.date):''}</div></div>
       <button class="btn btn-ghost btn-sm" onclick="go('timetable')">Timetable →</button>
     </div>
