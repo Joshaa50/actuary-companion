@@ -1282,6 +1282,8 @@ const WEAKSPOT_CARDS = [
   {module:'CS1A',sub:'rv-dist',color:'#2E9C8E',topic:'WeakSpot: Poisson process',q:'The mean wait between claims is 15 minutes. What is λ per hour, and P(wait > 30 minutes)?',a:'λ = 1 ÷ mean = 4 an hour (it is the rate).\n- P(T > 0.5) = e^(−4 × 0.5) = e⁻² = 0.135'},
   {module:'CS1A',sub:'rv-dist',color:'#2E9C8E',topic:'WeakSpot: Poisson process',fig:'poisproc',q:'12 calls an hour. P(gap of more than 8 minutes before the next call)?',a:'The wait is continuous: P(T > t) = e^(−λt).\n- λt = 12 × 8/60 = 1.6 (scale time once only)\n- e^(−1.6) = 0.2019, the same as P(no calls in 8 minutes).'},
   {module:'CS1A',sub:'rv-dist',color:'#2E9C8E',topic:'WeakSpot: Poisson process',q:'3 claims came in hour 1 (λ = 2 an hour). Does that change P(at least 2 claims in hour 2)?',a:'No. Counts in separate periods of a Poisson process are independent.\n- P(X ≥ 2) = 1 − P(X ≤ 1) = 0.594, just as before.'},
+  // 2.1.5–2.1.6 Simulation (31 Dec)
+  {module:'CS1A',sub:'rv-dist',color:'#2E9C8E',topic:'WeakSpot: Simulation',fig:'inverse',q:'Discrete inverse transform: F(0) = 0.3, F(1) = 0.85, F(2) = 1. You get u = 0.85. Which x?',a:'x = 1. Take the FIRST x with F(x) ≥ u, and 0.85 ≥ 0.85.\n- On a boundary, "equal to" counts.'},
 ];
 
 const CARDS = [...CARDS_BASE, ...EXTRA_CARDS, ...WEAKSPOT_CARDS];

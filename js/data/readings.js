@@ -317,6 +317,73 @@ const READINGS = [
       {q:'Why use «set.seed()»?', a:'So the same random numbers come out each run, and your results can be checked.'},
     ],
   },
+  {
+    code:'2.2', sub:'rv-joint', mins:5, paper:'CS1A',
+    title:'Joint distributions',
+    intro:'Two random variables at once. One table holds everything.',
+    sections:[
+      {h:'The joint table', fig:'joint', body:String.raw`Each cell = P(X = x **and** Y = y). All cells add to 1.
+- **Marginal**: add across a row or down a column.
+- **Conditional**: cell ÷ its row (or column) total.`},
+      {h:'Independent?', body:String.raw`Independent only if **every** cell = row total × column total.
+- Here: P(0, 0) = 0.1 but 0.4 × 0.3 = 0.12.
+- One cell fails → **not independent**.`},
+      {h:'Worked example: covariance', steps:[
+        String.raw`Use the table. Cov(X, Y) = E[XY] − E[X]E[Y].`,
+        String.raw`E[X] = 0 × 0.4 + 1 × 0.6 = **0.6**`,
+        String.raw`E[Y] = 0 × 0.3 + 1 × 0.5 + 2 × 0.2 = **0.9**`,
+        String.raw`E[XY]: only cells with x and y both non-zero count. 1 × 1 × 0.3 + 1 × 2 × 0.1 = **0.5**`,
+        String.raw`Cov = 0.5 − 0.6 × 0.9 = **−0.04**`,
+      ], fig:'joint'},
+      {h:'Rules to know', body:String.raw`- Var(X + Y) = Var X + Var Y + **2Cov(X, Y)**
+- Var(X − Y) = Var X + Var Y − **2Cov(X, Y)**
+- Corr = Cov ÷ (sd X × sd Y)
+- Independent → Cov = 0. But Cov = 0 does **not** prove independence.`},
+      {h:'Continuous version', body:String.raw`Same ideas, **integrate** instead of adding.
+- Marginal: f(x) = ∫ f(x, y) dy
+- Independent if f(x, y) = f(x) × f(y)`},
+    ],
+    trap:'Covariance 0 only rules out a straight-line link. The variables can still depend on each other.',
+    check:[
+      {q:'From the table, find P(Y = 1 | X = 1).', a:'0.3 ÷ 0.6 = 0.5.'},
+      {q:'Write Var(X − Y) in terms of Var X, Var Y and Cov.', a:'Var X + Var Y − 2Cov(X, Y).'},
+      {q:'Cov(X, Y) = 0. Are X and Y independent?', a:'Not necessarily. Independence needs every joint probability to equal the product of the marginals.'},
+    ],
+  },
+  {
+    code:'2.3', sub:'rv-condexp', mins:5, paper:'CS1A',
+    title:'Conditional expectation',
+    intro:'The average of Y once you know X. Then average those averages.',
+    sections:[
+      {h:'E[Y | X]', body:String.raw`Take the row for X = x, turn it into probabilities, then find the mean.
+- E[Y | X = x] is a **number**.
+- E[Y | X] is a **random variable**: it depends on X.`},
+      {h:'Worked example: from the table', steps:[
+        String.raw`Same table as 2.2. Row X = 0: 0.1, 0.2, 0.1, total 0.4.`,
+        String.raw`Divide by 0.4: 0.25, 0.5, 0.25. E[Y | X = 0] = 0.5 + 2 × 0.25 = **1.0**`,
+        String.raw`Row X = 1: 0.2, 0.3, 0.1, total 0.6 → 1/3, 1/2, 1/6. E[Y | X = 1] = 0.5 + 2/6 = **0.833**`,
+        String.raw`Average them: E[Y] = 0.4 × 1.0 + 0.6 × 0.833 = **0.9**. Same as 2.2.`,
+      ], fig:'joint'},
+      {h:'Average of the averages', body:String.raw`**E[Y] = E[ E[Y | X] ]**
+- Find the mean in each group.
+- Weight each by how likely the group is.`},
+      {h:'Variance in two parts', fig:'totalvar', body:String.raw`**Var(Y) = E[Var(Y | X)] + Var(E[Y | X])**
+- first part: spread **within** each group
+- second part: spread **between** the group means`},
+      {h:'Worked example: total claims', steps:[
+        String.raw`Number of claims N ~ Poisson(10). Each claim: mean 100, sd 50. Total S.`,
+        String.raw`E[S] = E[N] × E[X] = 10 × 100 = **1,000**`,
+        String.raw`Var(S) = E[N]Var(X) + Var(N)E[X]² = 10 × 2,500 + 10 × 10,000`,
+        String.raw`= **125,000**. Poisson: Var(N) = E[N] = 10.`,
+      ]},
+    ],
+    trap:'In the variance formula, E[X]² means (mean)², not E[X²].',
+    check:[
+      {q:'E[Y | X = 0] = 2 with P(X = 0) = 0.3, and E[Y | X = 1] = 5 with P(X = 1) = 0.7. Find E[Y].', a:'0.3 × 2 + 0.7 × 5 = 4.1.'},
+      {q:'Name the two parts of Var(Y) = E[Var(Y | X)] + Var(E[Y | X]).', a:'Spread within the groups, plus spread between the group means.'},
+      {q:'Is E[Y | X] a number or a random variable?', a:'A random variable: its value depends on X. E[Y | X = x] is a number.'},
+    ],
+  },
 ];
 
 // Each note's check questions also become flashcards (retrieval practice that

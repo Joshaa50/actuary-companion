@@ -251,6 +251,30 @@ const FIG = (()=>{
       b+=t(X(0.78),Y(F(0.78))+22,'F(x), the CDF','fg-s fg-blue');
       return svg(150,b,'Inverse transform: take a random u between 0 and 1 on the vertical axis, go across to the CDF and down to read x');
     },
+
+    // 2.2 — joint table with marginal totals
+    joint:()=>{
+      const P=[[0.1,0.2,0.1],[0.2,0.3,0.1]],cx=[118,180,242],ry=[58,92],tot=[0.3,0.5,0.2],rt=[0.4,0.6];
+      let b=`<rect x="88" y="40" width="186" height="70" rx="6" class="fg-blue-bg"/>`;
+      b+=t(180,16,'Y','fg-th')+cx.map((x,j)=>t(x,32,String(j),'fg-s fg-strong')).join('')+t(298,32,'total','fg-xs fg-strong');
+      b+=t(40,78,'X','fg-th')+ry.map((y,i)=>t(66,y+5,String(i),'fg-s fg-strong')).join('');
+      P.forEach((r,i)=>r.forEach((v,j)=>{b+=t(cx[j],ry[i]+5,v.toFixed(1),'fg-t');}));
+      ry.forEach((y,i)=>{b+=t(298,y+5,rt[i].toFixed(1),'fg-t fg-strong fg-teal');});
+      b+=line(88,118,274,118,'fg-axis')+cx.map((x,j)=>t(x,136,tot[j].toFixed(1),'fg-t fg-strong fg-teal')).join('')+t(298,136,'1','fg-t fg-strong');
+      b+=t(180,156,'Add across or down → marginal (teal)','fg-xs fg-strong');
+      return svg(164,b,'Joint probability table of X and Y with row and column totals, which are the marginal distributions');
+    },
+
+    // 2.3 — total variance = within groups + between group means
+    totalvar:()=>{
+      const r=rng(7);let b=line(20,120,300,120,'fg-axis');
+      const groups=[[90,'fg-blue-dot'],[220,'fg-teal-dot']];
+      groups.forEach(([m,c],g)=>{const xs=[-36,-24,-14,-6,0,6,14,24,36];xs.forEach((d,i)=>{b+=`<circle cx="${m+d}" cy="${100-(i%3)*12}" r="5" class="${c}"/>`;});
+        b+=line(m,30,m,120,'fg-dash')+t(m,24,g?'E[Y | X = 1]':'E[Y | X = 0]','fg-xs fg-strong');});
+      b+=`<line x1="90" y1="152" x2="220" y2="152" class="fg-red-stroke"/>`+t(155,168,'between: Var(E[Y | X])','fg-s fg-red');
+      b+=t(90,136,'within','fg-xs')+t(220,136,'within','fg-xs');
+      return svg(176,b,'Total variance is the average spread within each group, E of Var of Y given X, plus the spread between the group means, Var of E of Y given X');
+    },
   };
   return {render:name=>figs[name]?`<figure class="fig-wrap">${figs[name]()}</figure>`:'' ,has:name=>!!figs[name]};
 })();
