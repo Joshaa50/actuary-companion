@@ -227,6 +227,30 @@ const FIG = (()=>{
       b+=t(X(0.62)+8,Y(0.62)-6,'d = height','fg-s fg-red','start');
       return svg(136,b,'In R, d gives the height, p the area to the left, q the x value for an area, and r random values');
     },
+
+    // 2.1.4 — Poisson process: events on a timeline, exponential gaps
+    poisproc:()=>{
+      const ev=[0.06,0.17,0.21,0.44,0.52,0.78,0.93];const X=u=>16+u*288,y=60;
+      let b=arrowDefs+`<line x1="10" y1="${y}" x2="312" y2="${y}" class="fg-axis" marker-end="url(#fa)"/>`;
+      ev.forEach(u=>{b+=`<circle cx="${X(u)}" cy="${y}" r="6" class="fg-red-dot"/>`;});
+      b+=`<path d="M${X(0.21)} ${y+14} Q${(X(0.21)+X(0.44))/2} ${y+34} ${X(0.44)} ${y+14}" class="fg-teal-stroke" fill="none"/>`+t((X(0.21)+X(0.44))/2,y+46,'gap ~ Exp(λ)','fg-s fg-strong fg-teal');
+      b+=`<rect x="${X(0.44)}" y="${y-30}" width="${X(1)-X(0.44)}" height="16" rx="4" class="fg-blue-bg"/>`+t((X(0.44)+X(1))/2,y-18,'count in time t ~ Poisson(λt)','fg-xs fg-strong');
+      b+=t(300,y+22,'time','fg-xs','end');
+      return svg(116,b,'A Poisson process: events at random times. Gaps between events are exponential with rate lambda; the count in time t is Poisson with mean lambda t');
+    },
+
+    // 2.1.5 — inverse transform: pick u on the y-axis, read x off the CDF
+    inverse:()=>{
+      const x0=40,w=240,base=128,top=16,F=v=>1-Math.exp(-v*2.2),X=v=>x0+v*w,Y=p=>base-p*(base-top);
+      let d='';for(let i=0;i<=50;i++){const v=i/50;d+=(i?'L':'M')+X(v).toFixed(1)+' '+Y(F(v)).toFixed(1);}
+      const u=0.7,xv=-Math.log(1-u)/2.2;
+      let b=arrowDefs+line(x0,base,x0+w+10,base,'fg-axis')+line(x0,base,x0,top-6,'fg-axis')+`<path d="${d}" class="fg-curve"/>`;
+      b+=`<line x1="${x0}" y1="${Y(u)}" x2="${X(xv)}" y2="${Y(u)}" class="fg-red-stroke" marker-end="url(#fa)"/>`;
+      b+=`<line x1="${X(xv)}" y1="${Y(u)}" x2="${X(xv)}" y2="${base}" class="fg-red-stroke" marker-end="url(#fa)"/>`;
+      b+=t(x0-6,Y(u)+4,'u','fg-th fg-red','end')+t(x0-6,top+4,'1','fg-xs','end')+t(X(xv),base+16,'x = F⁻¹(u)','fg-s fg-strong fg-red');
+      b+=t(X(0.78),Y(F(0.78))+22,'F(x), the CDF','fg-s fg-blue');
+      return svg(150,b,'Inverse transform: take a random u between 0 and 1 on the vertical axis, go across to the CDF and down to read x');
+    },
   };
   return {render:name=>figs[name]?`<figure class="fig-wrap">${figs[name]()}</figure>`:'' ,has:name=>!!figs[name]};
 })();

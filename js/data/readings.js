@@ -252,6 +252,71 @@ const READINGS = [
       {q:'Which distributions suit large claim sizes, and why?', a:'Pareto, lognormal or Weibull: they have long right tails, so very large values are possible.'},
     ],
   },
+  {
+    code:'2.1.4', sub:'rv-dist', mins:4, paper:'CS1A',
+    title:'Poisson process',
+    intro:'Events at random times, such as claims arriving. Two views of the same thing: counts and gaps.',
+    sections:[
+      {h:'The picture', fig:'poisproc', body:String.raw`Rate **λ** events per unit time.
+- Count in time t ~ **Poisson(λt)**
+- Gap between events ~ **Exp(λ)**, all independent`},
+      {h:'The rules', body:String.raw`- Counts in **separate** time slots are independent.
+- Two independent processes add: rates **λ₁ + λ₂**.
+- Change λ to the **same time unit** as the question first.`},
+      {h:'Worked example: no claims', steps:[
+        String.raw`Claims arrive at λ = 4 a day. Find P(no claims in 6 hours).`,
+        String.raw`6 hours = **0.25** days, so λt = 4 × 0.25 = **1**`,
+        String.raw`Counts view: P(N = 0) = e⁻¹ = **0.368**`,
+        String.raw`Gaps view: P(first gap > 0.25) = e^(−4 × 0.25) = **0.368**. Same answer.`,
+      ], fig:'poisproc'},
+      {h:'Worked example: exactly 2', steps:[
+        String.raw`Same process. Find P(exactly 2 claims in half a day).`,
+        String.raw`λt = 4 × 0.5 = **2**`,
+        String.raw`P(N = 2) = e⁻² × 2² ÷ 2! = 0.1353 × 2 = **0.271**`,
+        String.raw`In R: «dpois(2, 4 * 0.5)» = **0.271**`,
+      ]},
+    ],
+    trap:'Rate per day, question per hour? Convert λ before you use it.',
+    check:[
+      {q:'Events at 3 an hour. What is the mean gap between events?', a:'1 ÷ 3 hour = 20 minutes.'},
+      {q:'λ = 2 an hour. P(no events in an hour)?', a:'e⁻² = 0.135.'},
+      {q:'Two independent processes at rates 2 and 3 a day. Rate of all events together?', a:'5 a day. Independent Poisson processes add.'},
+    ],
+  },
+  {
+    code:'2.1.5–2.1.6', sub:'rv-dist', mins:5, paper:'CS1A + B',
+    title:'Simulation',
+    intro:'When the maths is hard, make lots of random values and look at them.',
+    sections:[
+      {h:'Monte Carlo in one line', body:String.raw`Simulate many values, then **average** them.
+- The average estimates the true mean.
+- More simulations → a more accurate estimate.`},
+      {h:'Inverse transform', fig:'inverse', body:String.raw`- Pick a random **u** between 0 and 1.
+- Go across to the CDF and down: **x = F⁻¹(u)**.
+- Solve F(x) = u for x.`},
+      {h:'Worked example: exponential', steps:[
+        String.raw`X ~ Exp(0.5), so F(x) = 1 − e^(−0.5x). You get u = 0.7.`,
+        String.raw`Solve 1 − e^(−0.5x) = 0.7 → e^(−0.5x) = 0.3`,
+        String.raw`x = −ln(0.3) ÷ 0.5 = 1.204 ÷ 0.5 = **2.408**`,
+        String.raw`In R the same idea: «qexp(0.7, rate = 0.5)» = **2.408**`,
+      ], fig:'inverse'},
+      {h:'Worked example: discrete', steps:[
+        String.raw`P(X = 0) = 0.5, P(X = 1) = 0.3, P(X = 2) = 0.2. You get u = 0.62.`,
+        String.raw`Running totals F: 0.5, **0.8**, 1.0`,
+        String.raw`Take the **first** x where F(x) ≥ u: 0.8 ≥ 0.62 → **x = 1**`,
+      ]},
+      {h:'The R you need', body:String.raw`- «set.seed(1)»: same random numbers every run
+- «runif(5)»: 5 values between 0 and 1
+- «rexp(1000, rate = 0.5)», «rnorm(1000, mean, sd)», «rpois(1000, λ)»
+- «mean(x)»: the Monte Carlo estimate`},
+    ],
+    trap:'Without set.seed your answer changes every run. rnorm takes the sd, not the variance.',
+    check:[
+      {q:'X ~ Exp(2) and u = 0.4. Simulate x.', a:'x = −ln(1 − 0.4) ÷ 2 = 0.511 ÷ 2 = 0.255.'},
+      {q:'F = 0.2, 0.7, 1.0 at x = 0, 1, 2. u = 0.75. Which x?', a:'x = 2: the first F that is at least 0.75 is 1.0.'},
+      {q:'Why use «set.seed()»?', a:'So the same random numbers come out each run, and your results can be checked.'},
+    ],
+  },
 ];
 
 // Each note's check questions also become flashcards (retrieval practice that

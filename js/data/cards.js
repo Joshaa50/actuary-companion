@@ -1269,6 +1269,12 @@ const WEAKSPOT_CARDS = [
   {module:'CS1A',sub:'rv-dist',color:'#2E9C8E',topic:'WeakSpot: Distributions',q:'p = 0.2. What is the mean number of calls up to and including the 3rd sale?',a:'Mean calls = k ÷ p = 3 ÷ 0.2 = 15.\n- The Tables version counts failures: mean kq ÷ p = 12. Calls = failures + k = 12 + 3 = 15.\n- Variance kq ÷ p² = 60 is the same for both.'},
   {module:'CS1A',sub:'rv-dist',color:'#2E9C8E',topic:'WeakSpot: Distributions',q:'p = 0.2. Find P(3rd sale happens on the 10th call).',a:'The 10th call must be the 3rd sale, so choose the other 2 sales from the first 9 calls.\n- P = (9 choose 2) × 0.2³ × 0.8⁷ = 36 × 0.008 × 0.2097 = 0.0604\n- Not (10 choose 3).'},
   {module:'CS1A',sub:'rv-dist',color:'#2E9C8E',topic:'WeakSpot: Distributions',q:'Hypergeometric: sample n from N items, K of which are "successes", without replacement. P(X = x) and mean?',a:'P(X = x) = (K choose x) × (N − K choose n − x) ÷ (N choose n)\n- Mean = n × K ÷ N\n- Learn it: it may not be in the Tables.'},
+  // 2.1.2–2.1.3 Continuous distributions (31 Dec)
+  {module:'CS1A',sub:'rv-dist',color:'#2E9C8E',topic:'WeakSpot: Distributions',q:'An exponential distribution has mean 2. What is λ, and how do you give it to R?',a:'λ = 1 ÷ mean = 0.5. It is a rate.\n- R uses the rate: pexp(x, rate = 0.5)'},
+  {module:'CS1A',sub:'rv-dist',color:'#2E9C8E',topic:'WeakSpot: Distributions',fig:'dpqr',q:'X ~ Exp(0.5). Find P(X > 3) by hand.',a:'P(X > x) = e^(−λx) = e^(−1.5) = 0.2231\n- Not the density λe^(−λx): a density is a height, not a probability.'},
+  {module:'CS1B',sub:'cs1b-rv-dist',color:'#2E9C8E',topic:'WeakSpot: Distributions in R',fig:'dpqr',q:'In R, how do you find the median of Exp(0.5)?',a:'qexp(0.5, rate = 0.5) = 1.386\n- q gives percentiles: the median is q at 0.5.\n- median(rexp(...)) uses random draws, so it changes every time.'},
+  {module:'CS1A',sub:'rv-dist',color:'#2E9C8E',topic:'WeakSpot: Distributions',q:'Find the 95th percentile of χ² with 10 degrees of freedom from the Tables.',a:'18.31\n- 3.940 is the 5% point: check the column heading.\n- Sense check: the 95th percentile must be above the mean, which is 10 (the df).'},
+  {module:'CS1B',sub:'cs1b-rv-dist',color:'#2E9C8E',topic:'WeakSpot: Distributions in R',q:'What do meanlog and sdlog mean in plnorm(x, meanlog, sdlog)?',a:'The mean and standard deviation of ln X, not of X.\n- If ln X ~ N(μ, σ²), use plnorm(x, μ, σ).'},
 ];
 
 const CARDS = [...CARDS_BASE, ...EXTRA_CARDS, ...WEAKSPOT_CARDS];
