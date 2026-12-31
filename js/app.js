@@ -997,7 +997,7 @@ function renderModuleMastery(){
 }
 
 // ---------- Topic map: one tile per session, coloured by how well you know it ----------
-const MAP_TITLES={'1.1':'Purpose of data analysis','1.2.1':'EDA in R','1.2.2':'Correlation','1.2.3':'PCA','2.1.1':'Discrete distributions','2.1.2–2.1.3':'Continuous distributions','2.1.4':'Poisson process','2.1.5–2.1.6':'Simulation','2.2':'Joint distributions','2.3':'Conditional expectation'};
+const MAP_TITLES={'1.1':'Purpose of data analysis','1.2.1':'EDA in R','1.2.2':'Correlation','1.2.3':'PCA','2.1.1':'Discrete distributions','2.1.2–2.1.3':'Continuous distributions','2.1.4':'Poisson process','2.1.5–2.1.6':'Simulation','2.2':'Joint distributions','2.3':'Conditional expectation','2.4':'Generating functions','2.5':'Central limit theorem','2.6':'Sampling distributions'};
 function topicTile(code,isNext){
   const subs=codeToSubs(code);
   const cards=CARDS.filter(c=>subs.includes(c.sub)&&inPool(c));

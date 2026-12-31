@@ -384,6 +384,119 @@ const READINGS = [
       {q:'Is E[Y | X] a number or a random variable?', a:'A random variable: its value depends on X. E[Y | X = x] is a number.'},
     ],
   },
+  {
+    code:'2.4', sub:'rv-gf', mins:5, paper:'CS1A',
+    title:'Generating functions',
+    intro:'One function that holds every moment. Differentiate it to get them out.',
+    sections:[
+      {h:'The machine', fig:'mgf', body:String.raw`- **MGF**: M(t) = E[e^(tX)]
+- **PGF** (counts only): G(s) = E[s^X]
+- Differentiate, then put **t = 0** (MGF) or **s = 1** (PGF).`},
+      {h:'Getting the moments', body:String.raw`- E[X] = **M′(0)**, E[X²] = **M″(0)**
+- Var(X) = M″(0) − M′(0)²
+- PGF: E[X] = **G′(1)**
+- CGF: C(t) = ln M(t). C′(0) = mean, C″(0) = **variance** directly.`},
+      {h:'Worked example: exponential', steps:[
+        String.raw`X ~ Exp(λ): M(t) = λ ÷ (λ − t), for t < λ.`,
+        String.raw`M′(t) = λ ÷ (λ − t)². Put t = 0: E[X] = **1 ÷ λ**`,
+        String.raw`M″(t) = 2λ ÷ (λ − t)³. Put t = 0: E[X²] = **2 ÷ λ²**`,
+        String.raw`Var(X) = 2/λ² − 1/λ² = **1 ÷ λ²**`,
+      ], fig:'mgf'},
+      {h:'Sums: multiply', body:String.raw`X and Y **independent** → M of (X + Y) = M_X(t) × M_Y(t).
+- Then match the answer to a known MGF.
+- Each MGF belongs to **one** distribution only.`},
+      {h:'Worked example: adding Poissons', steps:[
+        String.raw`X ~ Poisson(2), Y ~ Poisson(3), independent. What is X + Y?`,
+        String.raw`Poisson(λ) MGF: exp(λ(e^t − 1))`,
+        String.raw`Multiply: exp(2(e^t − 1)) × exp(3(e^t − 1)) = exp(**5**(e^t − 1))`,
+        String.raw`That is the Poisson(5) MGF, so X + Y ~ **Poisson(5)**.`,
+      ]},
+    ],
+    trap:'MGF: put t = 0. PGF: put s = 1. Mixing them up gives nonsense.',
+    check:[
+      {q:'M′(0) = 4 and M″(0) = 20. Find the variance.', a:'20 − 4² = 4.'},
+      {q:'Poisson PGF is G(s) = e^(λ(s − 1)). Find E[X].', a:'G′(s) = λe^(λ(s − 1)). Put s = 1: λ.'},
+      {q:'X₁ … Xₙ independent Exp(λ). MGF of the sum, and its distribution?', a:'(λ ÷ (λ − t))ⁿ, which is the Gamma(n, λ) MGF.'},
+    ],
+  },
+  {
+    code:'2.5', sub:'rv-clt', mins:5, paper:'CS1A + B',
+    title:'Central limit theorem',
+    intro:'Add up enough independent values and the total looks normal, whatever you started with.',
+    sections:[
+      {h:'The picture', fig:'clt', body:String.raw`Start skewed. Average more values each time.
+- By n ≈ 30 the averages are **bell-shaped**.`},
+      {h:'The rule', body:String.raw`n independent values, each with mean μ and variance σ²:
+- Sum ≈ **N(nμ, nσ²)**
+- Mean X̄ ≈ **N(μ, σ² ÷ n)**
+- Works for any shape with a finite variance, once n is large.`},
+      {h:'Worked example: total claims', steps:[
+        String.raw`100 claims, each mean 500, sd 200. Find P(total > 53,000).`,
+        String.raw`Mean of total = 100 × 500 = **50,000**`,
+        String.raw`Variance = 100 × 200² = 4,000,000, so sd = **2,000**. Add variances, not sds.`,
+        String.raw`z = (53,000 − 50,000) ÷ 2,000 = **1.5**`,
+        String.raw`P(Z > 1.5) = 1 − 0.93319 = **0.0668**`,
+      ]},
+      {h:'Discrete? Add a half', body:String.raw`Normal for a **count** (binomial, Poisson): use a **continuity correction**.
+- P(X ≤ 25) → use 25.5
+- P(X < 25) = P(X ≤ 24) → use 24.5
+- Binomial ≈ N(np, np(1 − p)). Poisson ≈ N(λ, λ).`},
+      {h:'Worked example: binomial', steps:[
+        String.raw`X ~ Binomial(100, 0.3). Approximate P(X ≤ 25).`,
+        String.raw`Mean = 30, variance = 100 × 0.3 × 0.7 = **21**`,
+        String.raw`Continuity correction: use **25.5**`,
+        String.raw`z = (25.5 − 30) ÷ √21 = −4.5 ÷ 4.583 = **−0.98**`,
+        String.raw`P(Z ≤ −0.98) = 1 − 0.83646 = **0.164**`,
+      ]},
+      {h:'See it in R', body:String.raw`- «means <- replicate(1000, mean(rexp(30, rate = 1)))»
+- «hist(means)»: a bell shape, centred at 1
+- «sd(means)»: close to 1 ÷ √30 = 0.18`},
+    ],
+    trap:'The sd of a sum is √n × σ, not n × σ. Add variances, then square-root.',
+    check:[
+      {q:'25 values, each sd 10. What is the sd of their mean X̄?', a:'10 ÷ √25 = 2.'},
+      {q:'When do you use a continuity correction?', a:'When a normal (continuous) approximates a count (discrete), such as binomial or Poisson. Move the boundary by 0.5.'},
+      {q:'What does «replicate(1000, mean(rexp(30, 1)))» do?', a:'Simulates 1,000 sample means, each from 30 exponential values, so you can see the CLT.'},
+    ],
+  },
+  {
+    code:'2.6', sub:'rv-sampling', mins:6, paper:'CS1A',
+    title:'Sampling distributions',
+    intro:'Your sample gives X̄ and S². These say how much they jump around, for a normal population.',
+    sections:[
+      {h:'Which distribution', fig:'sampling', body:String.raw`Ask: **what am I looking at, and do I know σ?**
+- Use **S** in place of σ → swap normal for **t**.`},
+      {h:'The four results', body:String.raw`Normal population, sample of n:
+- X̄ ~ N(μ, σ² ÷ n)
+- (n − 1)S² ÷ σ² ~ **χ²(n − 1)**
+- (X̄ − μ) ÷ (S ÷ √n) ~ **t(n − 1)**
+- X̄ and S² are **independent**`},
+      {h:'Why t, not normal?', body:String.raw`S is only an estimate of σ. That adds extra uncertainty.
+- So t has **fatter tails** than the normal.
+- As n grows, S gets closer to σ and t → normal.`},
+      {h:'Worked example: χ² for S²', steps:[
+        String.raw`Normal population, σ² = 4, n = 10. Find P(S² > 7.52).`,
+        String.raw`(n − 1)S² ÷ σ² = 9 × 7.52 ÷ 4 = **16.92**, on 9 df`,
+        String.raw`Tables, χ² with 9 df, column headed **5%** (the upper tail) = 16.92`,
+        String.raw`So P(S² > 7.52) = **0.05**`,
+      ]},
+      {h:'Worked example: t for X̄', steps:[
+        String.raw`n = 16, x̄ = 53, s = 8. Is this unusual if μ = 50?`,
+        String.raw`t = (53 − 50) ÷ (8 ÷ √16) = 3 ÷ 2 = **1.5**, on 15 df`,
+        String.raw`t tables, 15 df, upper 5% point = **1.753**`,
+        String.raw`1.5 is not past 1.753 → **not unusual** at the 5% level.`,
+      ]},
+      {h:'Two variances: F', body:String.raw`Two normal samples with the same σ²:
+- S₁² ÷ S₂² ~ **F(n₁ − 1, n₂ − 1)**
+- Lower points: F(a, b) lower = 1 ÷ F(b, a) upper. Swap the df.`},
+    ],
+    trap:'Degrees of freedom are n − 1, not n. And the χ² table heading is the upper-tail area.',
+    check:[
+      {q:'Normal sample of n = 5. What is the distribution of 4S² ÷ σ²?', a:'χ² with 4 degrees of freedom.'},
+      {q:'Why does the t distribution have fatter tails than the normal?', a:'Because S estimates σ, which adds extra uncertainty.'},
+      {q:'S₁² from 11 values, S₂² from 8, same σ². Distribution of S₁² ÷ S₂²?', a:'F(10, 7).'},
+    ],
+  },
 ];
 
 // Each note's check questions also become flashcards (retrieval practice that

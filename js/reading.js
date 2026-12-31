@@ -197,7 +197,7 @@ function renderReading(r){
     if(s.steps){
       const shown=Math.min(state.readStep||1,s.steps.length);
       body=`<section class="rd-page rd-worked">
-        <div class="rd-kind">Worked example</div><h2>${escHtml(s.h.replace(/^Worked example:\s*(.)/,(m,c)=>c.toUpperCase()))}</h2>
+        <div class="rd-kind">Worked example</div><h2>${escHtml(s.h.replace(/^Worked example:\s*([a-z])?/,(m,c)=>c?c.toUpperCase():''))}</h2>
         ${s.fig?FIG.render(s.fig):''}
         <ol class="rd-steps">${s.steps.slice(0,shown).map((st,i)=>`<li class="${i===shown-1?'rd-step-new':''}"><span class="rd-step-n">${i+1}</span><div>${rdMd(st)}</div></li>`).join('')}</ol>
         ${shown<s.steps.length?`<button class="btn btn-primary rd-big" onclick="readStep(1)">Show step ${shown+1} of ${s.steps.length}</button><div class="rd-hint">Try the next step in your head first.</div>`:''}

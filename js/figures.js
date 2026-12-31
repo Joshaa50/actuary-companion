@@ -275,6 +275,36 @@ const FIG = (()=>{
       b+=t(90,136,'within','fg-xs')+t(220,136,'within','fg-xs');
       return svg(176,b,'Total variance is the average spread within each group, E of Var of Y given X, plus the spread between the group means, Var of E of Y given X');
     },
+
+    // 2.4 — a generating function as a machine that gives moments
+    mgf:()=>{
+      const box=(x,w,a,b2,c)=>`<rect x="${x}" y="22" width="${w}" height="62" rx="10" class="${c}"/>`+t(x+w/2,48,a,'fg-th')+t(x+w/2,68,b2,'fg-xs fg-strong');
+      let b=arrowDefs+box(6,88,'X','distribution','fg-blue-bg')+box(116,88,'M(t)','= E[e^(tX)]','fg-teal-bg')+box(226,88,'moments','mean, variance','fg-amber-bg');
+      b+=`<line x1="96" y1="53" x2="112" y2="53" class="fg-line" marker-end="url(#fa)"/><line x1="206" y1="53" x2="222" y2="53" class="fg-line" marker-end="url(#fa)"/>`;
+      b+=t(215,104,'differentiate, put t = 0','fg-xs fg-strong fg-red');
+      b+=t(160,128,'M′(0) = E[X]  ·  M″(0) = E[X²]','fg-s fg-strong');
+      return svg(140,b,'A moment generating function: from the distribution build M of t equals E of e to the t X, then differentiate and set t to 0 to get the moments');
+    },
+
+    // 2.5 — sample means of a skewed distribution become bell-shaped
+    clt:()=>{
+      const r=rng(11);const expo=()=>-Math.log(1-r());
+      const sets=[[1,'n = 1',0,4],[4,'n = 4',0,2.6],[30,'n = 30',0.4,1.6]];let b='';
+      sets.forEach(([n,lab,lo,hi],i)=>{const x=8+i*104,bins=new Array(12).fill(0);
+        for(let k=0;k<1500;k++){let m=0;for(let j=0;j<n;j++)m+=expo();m/=n;const bi=Math.floor((m-lo)/(hi-lo)*12);if(bi>=0&&bi<12)bins[bi]++;}
+        const mx=Math.max(...bins);b+=`<rect x="${x}" y="6" width="96" height="120" rx="10" class="fg-card"/>`;
+        bins.forEach((v,k)=>{const h=v/mx*64;b+=`<rect x="${x+8+k*6.7}" y="${82-h}" width="5.6" height="${h}" class="${i===2?'fg-blue-fill':'fg-mute-fill'}"/>`;});
+        b+=line(x+6,83,x+90,83,'fg-axis')+t(x+48,102,lab,'fg-th')+t(x+48,118,i===0?'skewed':i===1?'less skewed':'bell shape','fg-xs');});
+      b+=t(160,142,'Averages of n values → normal as n grows','fg-xs fg-strong');
+      return svg(150,b,'Histograms of sample means from a skewed distribution: skewed at n equals 1, less skewed at 4, bell-shaped at 30');
+    },
+
+    // 2.6 — which sampling distribution
+    sampling:()=>{
+      const rows=[['Mean, σ known','N(μ, σ²/n)','fg-blue-bg'],['Mean, σ unknown (use S)','t with n − 1 df','fg-teal-bg'],['One variance S²','χ² with n − 1 df','fg-amber-bg'],['Two variances','F (n₁ − 1, n₂ − 1)','fg-blue-bg']];
+      let b='';rows.forEach(([a,c,cl],i)=>{const y=6+i*38;b+=`<rect x="6" y="${y}" width="308" height="32" rx="8" class="${cl}"/>`+t(16,y+21,a,'fg-s','start')+t(306,y+21,c,'fg-s fg-strong','end');});
+      return svg(160,b,'Mean with sigma known: normal. Mean with sigma unknown: t on n minus 1. One variance: chi-squared on n minus 1. Two variances: F');
+    },
   };
   return {render:name=>figs[name]?`<figure class="fig-wrap">${figs[name]()}</figure>`:'' ,has:name=>!!figs[name]};
 })();
