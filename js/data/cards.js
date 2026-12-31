@@ -1284,6 +1284,9 @@ const WEAKSPOT_CARDS = [
   {module:'CS1A',sub:'rv-dist',color:'#2E9C8E',topic:'WeakSpot: Poisson process',q:'3 claims came in hour 1 (λ = 2 an hour). Does that change P(at least 2 claims in hour 2)?',a:'No. Counts in separate periods of a Poisson process are independent.\n- P(X ≥ 2) = 1 − P(X ≤ 1) = 0.594, just as before.'},
   // 2.1.5–2.1.6 Simulation (31 Dec)
   {module:'CS1A',sub:'rv-dist',color:'#2E9C8E',topic:'WeakSpot: Simulation',fig:'inverse',q:'Discrete inverse transform: F(0) = 0.3, F(1) = 0.85, F(2) = 1. You get u = 0.85. Which x?',a:'x = 1. Take the FIRST x with F(x) ≥ u, and 0.85 ≥ 0.85.\n- On a boundary, "equal to" counts.'},
+  // 2.2–2.3 Joint distributions, conditional expectation (31 Dec)
+  {module:'CS1A',sub:'rv-joint',color:'#2E9C8E',topic:'WeakSpot: Joint distributions',fig:'joint',q:'How do you find E[XY] from a joint probability table?',a:'E[XY] = Σ x × y × P(x, y), over every cell.\n- Not E[X] × E[Y]: that only holds if X and Y are independent.\n- Then Cov = E[XY] − E[X]E[Y]. A Cov of exactly 0 for dependent variables should look suspicious.'},
+  {module:'CS1A',sub:'rv-condexp',color:'#2E9C8E',topic:'WeakSpot: Conditional expectation',q:'N ~ Poisson(20) claims, each with mean 500 and sd 200. Find Var(S) of the total.',a:'Var(S) = E[N]Var(X) + Var(N)E[X]²\n- Var(X) = sd² = 40,000. Poisson: Var(N) = E[N] = 20.\n- 20 × 40,000 + 20 × 500² = 800,000 + 5,000,000 = 5,800,000 (sd ≈ 2,408)'},
 ];
 
 const CARDS = [...CARDS_BASE, ...EXTRA_CARDS, ...WEAKSPOT_CARDS];

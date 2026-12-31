@@ -3,7 +3,7 @@
 //   2. The next session on the timetable (what you're looking at next)
 //   3. Every WeakSpot card, whatever its topic
 // This replaces ticking topics on the old Progress tab.
-const STUDIED_CODES = ['1.1','1.2.1','1.2.2','1.2.3','2.1.1','2.1.2–2.1.3','2.1.4','2.1.5–2.1.6'];
+const STUDIED_CODES = ['1.1','1.2.1','1.2.2','1.2.3','2.1.1','2.1.2–2.1.3','2.1.4','2.1.5–2.1.6','2.2','2.3'];
 // Timetable items already covered in a chat session (often ahead of schedule).
 // They show as done, and "Next session" skips past them. Add T-checkpoints here.
 const DONE_CODES = [...STUDIED_CODES,'T1'];
